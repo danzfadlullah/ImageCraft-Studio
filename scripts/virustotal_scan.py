@@ -107,19 +107,36 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+def _extract(resp, what):
+    """Pull a field out of a VirusTotal response without assuming its shape.
+
+    The upload_url exchange does not return the same envelope as the files
+    endpoint on every account tier (observed in CI: data is a bare string),
+    so accept data.<key>, a bare-string data, or a top-level key.
+    """
+    data = resp.get("data") if isinstance(resp, dict) else None
+    if isinstance(data, dict) and what in data:
+        return data[what]
+    if isinstance(data, str) and what == "upload_url":
+        return data
+    if isinstance(resp, dict) and what in resp:
+        return resp[what]
+    raise RuntimeError(f"unexpected VirusTotal response shape for {what}: keys={list(resp) if isinstance(resp, dict) else type(resp).__name__}")
+
+
 def upload(path):
     boundary, body = multipart_body(path)
     headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
     if os.path.getsize(path) <= DIRECT_LIMIT:
         url = f"{API_BASE}/files"
     else:
-        url = api_request("GET", f"{API_BASE}/files/upload_url")["data"]["upload_url"]
+        url = _extract(api_request("GET", f"{API_BASE}/files/upload_url"), "upload_url")
         # upload_url is a one-off presigned endpoint; API key header not needed.
         req = urllib.request.Request(url, data=body, method="POST")
         req.add_header("Content-Type", headers["Content-Type"])
         with urllib.request.urlopen(req, timeout=600) as resp:
-            return json.loads(resp.read().decode())["data"]["id"]
-    return api_request("POST", url, data=body, headers=headers, timeout=600)["data"]["id"]
+            return _extract(json.loads(resp.read().decode()), "id")
+    return _extract(api_request("POST", url, data=body, headers=headers, timeout=600), "id")
 
 
 def wait_for_analysis(analysis_id):
@@ -215,6 +232,12 @@ def main(argv):
         try:
             analysis_id = upload(path)
             stats, engine_results = wait_for_analysis(analysis_id)
+            if isinstance(engine_results, list):  # defensive: some shapes use a list
+                engine_results = {r.get("engine_name", "?"): r for r in engine_results if isinstance(r, dict)}
+            elif not isinstance(engine_results, dict):
+                engine_results = {}
+            if not isinstance(stats, dict):
+                stats = {}
             detections = [{"engine": e, "result": r.get("result") or ""}
                           for e, r in engine_results.items() if r.get("category") == "malicious"]
             verdict, reasons = assess(detections)
@@ -230,6 +253,8 @@ def main(argv):
         except Exception as e:  # API/quota/timeout: report, never block on it
             entry.update({"verdict": "scan_failed", "error": str(e)[:300], "reasons": []})
             print(f"  scan_failed: {e}", file=sys.stderr)
+            import traceback
+            traceback.print_exc()  # workflow log only; keeps surprises debuggable
         results.append(entry)
 
     real = [r for r in results if r["verdict"] == "real_threat"]
