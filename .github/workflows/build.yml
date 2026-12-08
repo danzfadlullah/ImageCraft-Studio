@@ -151,11 +151,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # VirusTotal scan (informational only, never blocks the release): when
-      # VIRUSTOTAL_API_KEY is configured, every release artifact is uploaded and
-      # scanned, and the results with links to VirusTotal go into the release
-      # body. Without the key the scan is skipped with a warning and the body
-      # is stamped as unscanned — add the secret to turn scanning on.
+      # VirusTotal scan + assessment: when VIRUSTOTAL_API_KEY is configured,
+      # every release artifact is uploaded and scanned before publishing.
+      # - clean / scan_failed  -> release proceeds (links only in the body)
+      # - false_positive_likely -> release proceeds, body explains the assessment
+      # - real_threat          -> this job fails, the release is cancelled, and
+      #                           the run carries a source-code audit report
+      # Without the key the scan is skipped with a warning and the body is
+      # stamped as unscanned — add the secret to turn scanning on.
       - name: Check VirusTotal API key secret
         id: virustotal
         env:
@@ -170,7 +173,6 @@ jobs:
 
       - name: Scan release artifacts with VirusTotal
         if: steps.virustotal.outputs.configured == 'true'
-        continue-on-error: true
         env:
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
         run: python3 scripts/virustotal_scan.py dist/*
@@ -190,7 +192,15 @@ jobs:
             python3 - <<'PY' >> release-body.md
           import json
           for r in json.load(open("vt-scan-report.json")):
-              print(f"- {r['file']}: {r.get('virustotal_url', '')}")
+              url = r.get("virustotal_url", "")
+              if r.get("verdict") == "false_positive_likely":
+                  reasons = "; ".join(r.get("reasons", []))
+                  print(f"- {r['file']}: {url}")
+                  print(f"  Note: some engines flagged this build; on review it looks like a false positive ({reasons}).")
+              elif r.get("verdict") == "scan_failed":
+                  print(f"- {r['file']}: {url} (scan could not be completed; see the workflow log)")
+              else:
+                  print(f"- {r['file']}: {url}")
           PY
           elif [ "$VT_CONFIGURED" = "true" ]; then
             printf '%s\n' "" "WARNING: the VirusTotal scan could not be completed for this release (see the workflow run log); published unscanned." >> release-body.md

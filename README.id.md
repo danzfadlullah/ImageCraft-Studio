@@ -113,15 +113,17 @@ Workflow [`build.yml`](.github/workflows/build.yml):
   - Bila belum terisi, rilis berisi APK build CI (ditandatangani debug key) dan
     catatan rilis menandainya secara eksplisit — aktifkan ketiga secret itu bila ingin
     rilis siap Play Store.
-- **Pindai VirusTotal (informasional)** — bila secret `VIRUSTOTAL_API_KEY` terisi,
-  setiap artefak rilis diunggah ke VirusTotal
-  ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) sebelum GitHub Release
-  dibuat, dan link ke halaman VirusTotal tiap file ditulis ke body rilis
-  (angka deteksi tidak ditampilkan di halaman rilis; tersimpan di log workflow).
-  Deteksi dilaporkan apa adanya untuk transparansi; **tidak
-  pernah membatalkan atau memblokir rilis**. Ambil API key gratis dari halaman akun
-  VirusTotal-mu dan tambahkan sebagai repository secret. Tanpa key, pindai dilewati
-  dengan peringatan dan body rilis ditandai belum dipindai.
+- **Pindai & penilaian VirusTotal** — bila secret `VIRUSTOTAL_API_KEY` terisi, setiap
+  artefak rilis diunggah ke VirusTotal ([scripts/virustotal_scan.py](scripts/virustotal_scan.py))
+  sebelum GitHub Release dibuat, dan hanya link ke halaman VirusTotal tiap file yang
+  ditulis ke body rilis (angka deteksi tidak ditampilkan di halaman rilis; tersimpan di
+  log workflow). Deteksi lalu dinilai: **false positive** yang mungkin (nama generik/
+  heuristik, tanpa kesepakatan engine bereputasi) tetap diterbitkan dengan penjelasan di
+  samping linknya, sedangkan dugaan **ancaman nyata** (nama malware spesifik yang
+  dikuatkan engine bereputasi) **membatalkan rilis** dan melampirkan laporan audit kode
+  sumber pada run yang gagal. Ambil API key gratis dari halaman akun VirusTotal-mu dan
+  tambahkan sebagai repository secret. Tanpa key, pindai dilewati dengan peringatan dan
+  body rilis ditandai belum dipindai.
 
 Sebelum membuat tag rilis, naikkan `versionCode` dan `versionName` di
 `app/build.gradle.kts`, lalu:
@@ -154,5 +156,5 @@ app/src/main/java/com/example/
 
 ## Lisensi
 
-Belum ada lisensi yang dipilih untuk repo ini — semua hak dilindungi pengarangnya
-sampai lisensi ditambahkan. Lihat riwayat commit untuk perubahan per versi.
+Berlisensi [Apache License 2.0](LICENSE). Lisensi ini mencakup kode proyek ini sendiri;
+dependensi pihak ketiga tetap berada di bawah lisensi masing-masing.

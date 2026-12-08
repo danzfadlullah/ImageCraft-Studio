@@ -102,11 +102,13 @@ Firebase/Google 登录功能还需要在 `app/google-services.json` 放置你 Fi
     发布含签名 APK + AAB。
   - 若未配置，发布含 CI 构建 APK（调试签名），且发布说明会明确标注——准备好发布
     Play 商店版本时再启用这三个机密。
-- **VirusTotal 扫描（仅供参考）** — 当设置了 `VIRUSTOTAL_API_KEY` 机密时，每个发布工件都会在
+- **VirusTotal 扫描与研判** — 当设置了 `VIRUSTOTAL_API_KEY` 机密时，每个发布工件都会在
   创建 GitHub Release 前上传至 VirusTotal 扫描
-  （[scripts/virustotal_scan.py](scripts/virustotal_scan.py)），并将每个文件在 VirusTotal
-  页面上的链接写入发布说明（检出计数不在发布页面展示，仅保留在工作流日志中）。
-  检出结果仅作透明披露，**不会取消或阻止发布**。
+  （[scripts/virustotal_scan.py](scripts/virustotal_scan.py)），且只有每个文件在 VirusTotal
+  页面上的链接会写入发布说明（检出计数不在发布页面展示，仅保留在工作流日志中）。
+  随后对检出结果进行研判：疑似**误报**（通用/启发式名称，无权威引擎一致结论）的，
+  在链接旁说明研判结论后继续发布；疑似**真实威胁**（有权威引擎佐证的具体恶意软件名称）的，
+  **取消发布**，并将源码审计报告附加到失败的工作流运行中。
   你可从 VirusTotal 账户页获取免费 API 密钥并添加为仓库机密。未配置密钥时扫描会跳过并给出
   警告，发布说明也会标注未扫描。
 
@@ -138,4 +140,4 @@ app/src/main/java/com/example/
 
 ## 许可证
 
-本仓库尚未选定许可证——在添加许可证之前，全部权利保留归作者所有。各版本变更见提交历史。
+以 [Apache License 2.0](LICENSE) 授权。涵盖本项目自身代码；第三方依赖仍遵循各自许可证。

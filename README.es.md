@@ -119,14 +119,17 @@ El workflow [`build.yml`](.github/workflows/build.yml):
   - Si no, contiene el APK compilado en CI (firmado con la clave de depuración) y la
     nota de la release lo indica expresamente: activa los tres secretos
     cuando estés listo para una release apta para Play Store.
-- **Escaneo con VirusTotal (informativo)** — cuando el secreto `VIRUSTOTAL_API_KEY` está
+- **Escaneo y valoración con VirusTotal** — cuando el secreto `VIRUSTOTAL_API_KEY` está
   configurado, cada artefacto de la release se sube a VirusTotal
   ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) antes de crear la GitHub
-  Release, y un enlace a la página de VirusTotal de cada archivo se escribe en el cuerpo
-  de la release (los conteos de detección no aparecen en la página de la release; quedan
-  en el registro del workflow). Las detecciones se informan por
-  transparencia; **nunca cancelan ni bloquean la release**. Obtén una clave API gratuita
-  en la página de tu cuenta de VirusTotal y añádela como secreto del repositorio. Sin la
+  Release, y solo un enlace a la página de VirusTotal de cada archivo va al cuerpo de la
+  release (los conteos de detección no aparecen en la página de la release; quedan en el
+  registro del workflow). Las detecciones se valoran así: un posible **falso positivo**
+  (nombres genéricos/heurísticos, sin acuerdo de motores reputados) se explica junto a su
+  enlace y la release continúa; una posible **amenaza real** (nombres de malware
+  específicos corroborados por motores reputados) **cancela la release** y adjunta un
+  informe de auditoría del código fuente al run fallido. Obtén una clave API gratuita en
+  la página de tu cuenta de VirusTotal y añádela como secreto del repositorio. Sin la
   clave, el escaneo se omite con una advertencia y el cuerpo de la release se marca como
   no escaneado.
 
@@ -161,5 +164,5 @@ app/src/main/java/com/example/
 
 ## Licencia
 
-Este repositorio aún no tiene una licencia elegida: todos los derechos están reservados por
-su autor hasta que se añada una. Consulta el historial de commits para ver los cambios por versión.
+Licenciado bajo la [Apache License 2.0](LICENSE). Cubre el código propio del proyecto;
+las dependencias de terceros siguen bajo sus propias licencias.

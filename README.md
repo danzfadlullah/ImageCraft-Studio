@@ -117,16 +117,18 @@ The [`build.yml`](.github/workflows/build.yml) workflow:
     in the release body — add the three secrets when you are ready for a
     Play-Store-ready release.
 
-- **VirusTotal scan (informational)** — when the `VIRUSTOTAL_API_KEY` secret is
-  set, every release artifact is uploaded to VirusTotal
+- **VirusTotal scan & assessment** — when the `VIRUSTOTAL_API_KEY` secret is set,
+  every release artifact is uploaded to VirusTotal
   ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) before the GitHub
-  Release is created, and a link to each file's VirusTotal page is written into
-  the release body (detection counts stay in the workflow log, not on the
-  release page). Detections are reported
-  for transparency; they never block or cancel the release. Get a free API key
-  from your VirusTotal account page and add it as a repository secret. Without
-  the key, the scan is skipped with a warning and the release body is stamped
-  as unscanned.
+  Release is created, and only a link to each file's VirusTotal page goes into
+  the release body (detection counts stay in the workflow log). Detections are
+  then assessed: a likely **false positive** (generic/heuristic names, no
+  established-engine agreement) is explained next to its link and the release
+  proceeds; a suspected **real threat** (specific malware names corroborated by
+  established engines) **cancels the release** and attaches a source-code audit
+  report to the failed run. Get a free API key from your VirusTotal account
+  page and add it as a repository secret. Without the key, the scan is skipped
+  with a warning and the release body is stamped as unscanned.
 
 Before tagging a release, bump `versionCode` and `versionName` in
 `app/build.gradle.kts`, then:
@@ -159,5 +161,5 @@ app/src/main/java/com/example/
 
 ## License
 
-No license has been chosen for this repository yet — all rights are reserved by the
-author until a license is added. See the commit history for per-version changes.
+Licensed under the [Apache License 2.0](LICENSE). This covers the project's own code;
+third-party dependencies remain under their own licenses.

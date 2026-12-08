@@ -1,26 +1,43 @@
 #!/usr/bin/env python3
-"""Scan release artifacts with VirusTotal and report the results.
+"""Scan release artifacts with VirusTotal and assess any detections.
 
 Usage: VIRUSTOTAL_API_KEY=... python3 scripts/virustotal_scan.py dist/*.apk
 
-Files up to 32 MiB use the direct upload endpoint; larger files go through
-the /files/upload_url flow, per the VirusTotal API v3 docs. Each analysis is
-polled until it completes. This scan is informational only: detections are
-reported (with a link to each file's VirusTotal page) and never block a
-release. Exit code is 0 once a report exists; 2 means the scan itself could
-not run (missing key, API error, timeout). Writes vt-scan-report.json and,
-when GITHUB_STEP_SUMMARY is set, a Markdown summary for the job page.
+Flow per artifact: upload (direct, or via /files/upload_url above 32 MiB),
+poll the analysis to completion, then assess the per-engine results:
+
+- clean                -> nothing to report beyond the VirusTotal link
+- false_positive_likely -> generic/heuristic names, no agreement on a specific
+                           malware family, no corroboration from established
+                           engines. Reported with a false-positive explanation.
+- real_threat          -> specific malware names corroborated by established
+                           engines (several detections, a shared specific
+                           family, or strong malware keywords from established
+                           engines). The release is cancelled (exit 1) and a
+                           source-code audit of high-risk API patterns is
+                           attached to the workflow log/summary.
+
+Detection counts never go into the GitHub Release body — only a per-file
+link to https://www.virustotal.com/gui/file/<sha256> plus, for likely false
+positives, a short qualitative explanation. Counts stay in the workflow
+log/summary. A scan that itself fails (API error, quota, timeout) does not
+block a release either; it is reported as scan_failed.
 
 VT_API_BASE exists only so the flow can be exercised against a local mock.
+The adjudication is a transparent heuristic, not a proof of safety: a
+real_threat verdict always deserves human investigation of the linked
+VirusTotal page before anything is dismissed.
 """
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
+from collections import Counter
 
 API_BASE = os.environ.get("VT_API_BASE", "https://www.virustotal.com/api/v3").rstrip("/")
 API_KEY = os.environ.get("VIRUSTOTAL_API_KEY", "")
@@ -28,6 +45,38 @@ POLL_INTERVAL = int(os.environ.get("VT_POLL_INTERVAL_SEC", "10"))
 TIMEOUT = int(os.environ.get("VT_TIMEOUT_SEC", "900"))
 DIRECT_LIMIT = 32 * 1024 * 1024
 REPORT = "vt-scan-report.json"
+SOURCE_DIR = os.environ.get("VT_AUDIT_SOURCE_DIR", "app/src/main/java")
+
+REPUTABLE_ENGINES = {
+    "Kaspersky", "BitDefender", "ESET-NOD32", "Avast", "AVG", "Norton",
+    "Sophos", "TrendMicro", "McAfee", "Microsoft", "DrWeb", "F-Secure",
+    "Fortinet", "GData", "CrowdStrike", "Malwarebytes", "Symantec", "Emsisoft",
+}
+GENERIC_TOKENS = (
+    "generic", "heur", "ml.", "machinelearning", "virtool", "pua", "pup",
+    "riskware", "debug", "unsigned", "adware", "gen.", "variant", "hacktool",
+    "risktool", "application.",
+)
+STRONG_TOKENS = (
+    "trojan", "spyware", "backdoor", "ransom", "locker", "stealer", "banker",
+    "rootkit", "keylogger", "botnet", "coinminer", "worm",
+)
+FAMILY_STOPWORDS = {"android", "trojan", "generic", "application", "a", "the"}
+
+# High-risk surfaces a maintainer should eyeball when a real_threat verdict
+# fires. Informational only — hits are review prompts, not proof of malware.
+AUDIT_PATTERNS = [
+    ("dynamic code loading", r"DexClassLoader|PathClassLoader|InMemoryDexClassLoader"),
+    ("shell command execution", r"Runtime\.getRuntime\(\)\.exec|ProcessBuilder\("),
+    ("SMS access", r"SmsManager|Telephony\.Sms"),
+    ("accessibility automation surface", r"AccessibilityService"),
+    ("device admin / lock task", r"DevicePolicyManager|startLockTask"),
+    ("package installation", r"PackageInstaller|ACTION_INSTALL_PACKAGE|REQUEST_INSTALL_PACKAGES"),
+    ("native library from absolute path", r'System\.load\(\s*"/'),
+    ("hidden API reflection", r'Class\.forName\("(sun\.|com\.android\.internal)'),
+    ("device identifiers", r"getDeviceId\(|getImei\("),
+    ("arbitrary-data crypto surface (review only)", r"Cipher\.getInstance"),
+]
 
 
 def api_request(method, url, data=None, headers=None, timeout=120):
@@ -50,11 +99,18 @@ def multipart_body(path):
         return boundary, head + fh.read() + f"\r\n--{boundary}--\r\n".encode()
 
 
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def upload(path):
-    size = os.path.getsize(path)
     boundary, body = multipart_body(path)
     headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
-    if size <= DIRECT_LIMIT:
+    if os.path.getsize(path) <= DIRECT_LIMIT:
         url = f"{API_BASE}/files"
     else:
         url = api_request("GET", f"{API_BASE}/files/upload_url")["data"]["upload_url"]
@@ -70,13 +126,76 @@ def wait_for_analysis(analysis_id):
     deadline = time.time() + TIMEOUT
     while True:
         data = api_request("GET", f"{API_BASE}/analyses/{analysis_id}")["data"]
-        status = data.get("attributes", {}).get("status", "")
-        if status == "completed":
-            return data["attributes"]["stats"]
+        attrs = data.get("attributes", {})
+        if attrs.get("status") == "completed":
+            return attrs.get("stats", {}), attrs.get("results", {})
         if time.time() > deadline:
-            raise TimeoutError(f"analysis {analysis_id} not completed within {TIMEOUT}s (status={status})")
-        print(f"  ...{status}, polling again in {POLL_INTERVAL}s")
+            raise TimeoutError(f"analysis {analysis_id} not completed within {TIMEOUT}s (status={attrs.get('status')})")
+        print(f"  ...{attrs.get('status')}, polling again in {POLL_INTERVAL}s")
         time.sleep(POLL_INTERVAL)
+
+
+def is_generic(result):
+    low = (result or "").lower()
+    return any(t in low for t in GENERIC_TOKENS)
+
+
+def assess(detections):
+    """detections: [{"engine": str, "result": str}] with category == malicious."""
+    if not detections:
+        return "clean", []
+    specific = [d for d in detections if not is_generic(d["result"])]
+    reputable = [d for d in detections if d["engine"] in REPUTABLE_ENGINES]
+    strong = [d for d in specific if any(t in d["result"].lower() for t in STRONG_TOKENS)]
+    tokens = Counter(
+        tok for d in specific
+        for tok in re.findall(r"[a-z]+", d["result"].lower())
+        if len(tok) >= 4 and tok not in FAMILY_STOPWORDS
+    )
+    shared = [t for t, c in tokens.items() if c >= 2]
+
+    reasons = []
+    if strong:
+        reasons.append("specific (non-generic) malware names are reported")
+    if shared:
+        reasons.append("multiple engines agree on the same specific detection name")
+    if len(reputable) >= 3:
+        reasons.append("several established antivirus engines report a detection")
+
+    if (len(reputable) >= 3
+            or (shared and reputable)
+            or (strong and len(reputable) >= 2)):
+        return "real_threat", reasons
+
+    if not specific:
+        reasons.append("detection names are generic/heuristic rather than a specific malware family")
+    elif not reputable:
+        reasons.append("no established antivirus engine reports a specific threat")
+    else:
+        reasons.append("established-engine detections do not agree on a specific malware family")
+    return "false_positive_likely", reasons
+
+
+def source_audit():
+    """Evidence for a human reviewer when assess() says real_threat."""
+    findings = []
+    if not os.path.isdir(SOURCE_DIR):
+        return [f"audit skipped: {SOURCE_DIR} not found (run from the repository root)"]
+    compiled = [(label, re.compile(pat)) for label, pat in AUDIT_PATTERNS]
+    for root, _dirs, files in os.walk(SOURCE_DIR):
+        for name in files:
+            if not name.endswith((".kt", ".java")):
+                continue
+            path = os.path.join(root, name)
+            try:
+                lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+            except OSError:
+                continue
+            for lineno, line in enumerate(lines, 1):
+                for label, pat in compiled:
+                    if pat.search(line):
+                        findings.append(f"{path}:{lineno} [{label}] {line.strip()[:160]}")
+    return findings or ["no high-risk API patterns found in app sources"]
 
 
 def main(argv):
@@ -87,43 +206,60 @@ def main(argv):
         print("usage: virustotal_scan.py <artifact>...", file=sys.stderr)
         return 2
 
-    def sha256_of(path):
-        h = hashlib.sha256()
-        with open(path, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
-        return h.hexdigest()
-
     results = []
     for path in argv:
-        print(f"Scanning {path} ({os.path.getsize(path)} bytes) on VirusTotal...")
-        analysis_id = upload(path)
-        stats = wait_for_analysis(analysis_id)
-        detections = stats.get("malicious", 0) + stats.get("suspicious", 0)
-        verdict = "detected" if detections > 0 else "clean"
         sha256 = sha256_of(path)
-        results.append({"file": os.path.basename(path), "analysis_id": analysis_id,
-                        "sha256": sha256,
-                        "virustotal_url": f"https://www.virustotal.com/gui/file/{sha256}",
-                        "stats": stats, "detections": detections, "verdict": verdict})
-        print(f"  {verdict}: malicious={stats.get('malicious', 0)} suspicious={stats.get('suspicious', 0)} "
-              f"harmless={stats.get('harmless', 0)} undetected={stats.get('undetected', 0)}")
+        entry = {"file": os.path.basename(path), "sha256": sha256,
+                 "virustotal_url": f"https://www.virustotal.com/gui/file/{sha256}"}
+        print(f"Scanning {path} ({os.path.getsize(path)} bytes) on VirusTotal...")
+        try:
+            analysis_id = upload(path)
+            stats, engine_results = wait_for_analysis(analysis_id)
+            detections = [{"engine": e, "result": r.get("result") or ""}
+                          for e, r in engine_results.items() if r.get("category") == "malicious"]
+            verdict, reasons = assess(detections)
+            entry.update({"analysis_id": analysis_id, "stats": stats, "verdict": verdict,
+                          "reasons": reasons,
+                          "detections": detections})
+            print(f"  {verdict}: malicious={stats.get('malicious', 0)} suspicious={stats.get('suspicious', 0)} "
+                  f"harmless={stats.get('harmless', 0)} undetected={stats.get('undetected', 0)}")
+            for d in detections:  # workflow log only; never the release page
+                print(f"  detected by {d['engine']}: {d['result']}")
+            for reason in reasons:
+                print(f"  reason: {reason}")
+        except Exception as e:  # API/quota/timeout: report, never block on it
+            entry.update({"verdict": "scan_failed", "error": str(e)[:300], "reasons": []})
+            print(f"  scan_failed: {e}", file=sys.stderr)
+        results.append(entry)
+
+    real = [r for r in results if r["verdict"] == "real_threat"]
+    audit_lines = source_audit() if real else []
 
     with open(REPORT, "w") as fh:
         json.dump(results, fh, indent=2)
 
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
-        lines = ["## VirusTotal scan", "", "| File | Malicious | Suspicious | Harmless | Undetected | Verdict |",
+        lines = ["## VirusTotal scan", "",
+                 "| File | Verdict | Malicious | Suspicious | Harmless | Undetected |",
                  "|---|---|---|---|---|---|"]
         for r in results:
-            s = r["stats"]
-            lines.append(f"| {r['file']} | {s.get('malicious', 0)} | {s.get('suspicious', 0)} | "
-                         f"{s.get('harmless', 0)} | {s.get('undetected', 0)} | {r['verdict']} |")
+            s = r.get("stats", {})
+            lines.append(f"| {r['file']} | {r['verdict']} | {s.get('malicious', '-')} | "
+                         f"{s.get('suspicious', '-')} | {s.get('harmless', '-')} | {s.get('undetected', '-')} |")
+        if audit_lines:
+            lines += ["", "### Source audit (real-threat verdict)", "", "```"] + audit_lines + ["```"]
         with open(summary_path, "a") as fh:
             fh.write("\n".join(lines) + "\n")
 
-    print("VirusTotal scan completed (informational; detections never block a release).")
+    if real:
+        print("::error::VirusTotal assessment: REAL THREAT suspected — cancelling the release. "
+              "Engine-level detail and the source audit are in the job log/summary above.", file=sys.stderr)
+        for line in audit_lines:
+            print(f"  AUDIT {line}")
+        return 1
+    print("VirusTotal scan completed (false positives, if any, are explained on the release page; "
+          "scan failures never block a release).")
     return 0
 
 
@@ -132,7 +268,4 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     except urllib.error.HTTPError as e:
         print(f"::error::VirusTotal API HTTP {e.code}: {e.read().decode(errors='replace')[:500]}", file=sys.stderr)
-        sys.exit(2)
-    except Exception as e:  # network, timeout, malformed response
-        print(f"::error::VirusTotal scan failed: {e}", file=sys.stderr)
         sys.exit(2)
