@@ -199,6 +199,18 @@
     <string name="google_cloud_section_title">Gemini Cloud Google (Opsional)</string>
     <string name="google_cloud_optional_hint">Tetap offline kapan saja, atau masuk Google untuk memakai Firebase AI maupun API Key Gemini pribadi.</string>
     <string name="firebase_not_configured_message">Masuk Google belum disiapkan di build ini (konfigurasi Firebase tidak ada), jadi AI cloud tidak tersedia. Edit foto offline dan AI di perangkat tetap berfungsi seperti biasa.</string>
+    <string name="updater_title">Versi baru tersedia</string>
+    <string name="updater_message_format">ImageCraft Studio %1$s siap diunduh (%2$s). Proyekmu tidak berubah; pembaruan dipasang menimpa aplikasi saat ini.</string>
+    <string name="updater_download">Unduh pembaruan</string>
+    <string name="updater_later">Nanti</string>
+    <string name="updater_downloading_title">Mengunduh pembaruan</string>
+    <string name="updater_downloading_format">Mengunduh… %1$d%%</string>
+    <string name="updater_ready_message">Unduhan selesai. Ketuk Pasang untuk memperbarui aplikasi.</string>
+    <string name="updater_install">Pasang</string>
+    <string name="updater_install_permission_message">Android perlu izinmu untuk memasang dari aplikasi ini. Ketuk Pasang, izinkan di Pengaturan, lalu kembali dan ketuk Pasang lagi.</string>
+    <string name="updater_failed_title">Pembaruan gagal</string>
+    <string name="updater_download_failed">Pembaruan gagal diunduh. Periksa koneksi lalu coba lagi.</string>
+    <string name="updater_retry">Coba lagi</string>
     <string name="action_replay_wizard">Putar Ulang Wizard Awal</string>
 
     <string name="action_import_local_file_upscale">Impor Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>

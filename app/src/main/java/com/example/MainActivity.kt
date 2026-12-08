@@ -19,6 +19,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.di.AppContainer
 import com.example.engine.ai.configureAppCheck
+import com.example.engine.update.AppUpdateState
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.screens.AiModelHubScreen
 import com.example.ui.screens.EditorWorkspaceScreen
 import com.example.ui.screens.FirstRunWizardScreen
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
             val themeStyle by rootHubVm.themeStyle.collectAsStateWithLifecycle()
             val brightnessMode by rootHubVm.brightnessMode.collectAsStateWithLifecycle()
             val hasCompletedOnboarding by rootHubVm.hasCompletedOnboarding.collectAsStateWithLifecycle()
+            val updateState by rootHubVm.updateState.collectAsStateWithLifecycle()
 
             ImageCraftTheme(
                 themeStyle = themeStyle,
@@ -209,6 +212,14 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                     }
+                }
+
+                if (updateState !is AppUpdateState.Idle) {
+                    AppUpdateDialog(
+                        state = updateState,
+                        onDownloadUpdate = { rootHubVm.downloadUpdate(it) },
+                        onDismiss = { rootHubVm.dismissUpdate() }
+                    )
                 }
             }
         }

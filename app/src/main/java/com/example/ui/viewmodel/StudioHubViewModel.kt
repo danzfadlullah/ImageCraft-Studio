@@ -13,8 +13,13 @@ import com.example.data.local.ProjectRepository
 import com.example.engine.ai.AuthSessionManager
 import com.example.engine.ai.DeviceProfiler
 import com.example.engine.ai.ModelHubRepository
+import com.example.BuildConfig
 import com.example.engine.image.LocalPromptImageEngine
 import com.example.engine.image.ProceduralArtStyle
+import com.example.engine.update.AppUpdateChecker
+import com.example.engine.update.AppUpdateState
+import com.example.engine.update.AvailableUpdate
+import com.example.engine.update.isNewerVersion
 import com.example.model.CloudGeminiPath
 import com.example.model.DeviceCapabilityProfile
 import com.example.model.GoogleAccountSession
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -33,12 +39,15 @@ data class HubCreationState(
     val errorMessage: String? = null
 )
 
+private const val UPDATE_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
+
 class StudioHubViewModel(
     private val appContext: Context,
     private val projectRepository: ProjectRepository,
     private val modelHubRepository: ModelHubRepository,
     private val preferencesStore: PreferencesStore,
-    private val authSessionManager: AuthSessionManager
+    private val authSessionManager: AuthSessionManager,
+    private val appUpdateChecker: AppUpdateChecker
 ) : ViewModel() {
 
     val recentProjects: StateFlow<List<ProjectEntity>> = projectRepository.observeAllProjects()
@@ -72,6 +81,45 @@ class StudioHubViewModel(
 
     private val _authMessage = MutableStateFlow<String?>(null)
     val authMessage: StateFlow<String?> = _authMessage.asStateFlow()
+
+    private val _updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
+    val updateState: StateFlow<AppUpdateState> = _updateState.asStateFlow()
+
+    init {
+        checkForUpdates()
+    }
+
+    fun checkForUpdates(force: Boolean = false) {
+        viewModelScope.launch {
+            val lastCheckMs = preferencesStore.lastUpdateCheckMs.first()
+            val nowMs = System.currentTimeMillis()
+            if (!force && nowMs - lastCheckMs < UPDATE_CHECK_INTERVAL_MS) return@launch
+            preferencesStore.saveLastUpdateCheckMs(nowMs)
+            val update = appUpdateChecker.checkLatest().getOrNull() ?: return@launch
+            if (isNewerVersion(update.versionName, BuildConfig.VERSION_NAME)) {
+                _updateState.value = AppUpdateState.Available(update)
+            }
+        }
+    }
+
+    fun downloadUpdate(update: AvailableUpdate) {
+        viewModelScope.launch {
+            _updateState.value = AppUpdateState.Downloading(update, fraction = 0f)
+            appUpdateChecker.download(update) { fraction ->
+                _updateState.value = AppUpdateState.Downloading(update, fraction = fraction)
+            }.onSuccess { file ->
+                _updateState.value = AppUpdateState.ReadyToInstall(update, file)
+            }.onFailure {
+                _updateState.value = AppUpdateState.Failed(update)
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        if (_updateState.value !is AppUpdateState.Downloading) {
+            _updateState.value = AppUpdateState.Idle
+        }
+    }
 
     fun refreshDeviceProfile() {
         _deviceProfile.value = DeviceProfiler.inspectDevice(appContext)

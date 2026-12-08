@@ -199,6 +199,18 @@
     <string name="google_cloud_section_title">Optional Google Cloud Gemini</string>
     <string name="google_cloud_optional_hint">Stay offline anytime, or sign in with Google to use Firebase AI or your own Gemini API key.</string>
     <string name="firebase_not_configured_message">Google sign-in isn\'t set up in this build (Firebase configuration is missing), so cloud AI is unavailable. Offline editing and on-device AI work as usual.</string>
+    <string name="updater_title">A new version is available</string>
+    <string name="updater_message_format">ImageCraft Studio %1$s is ready to download (%2$s). Your projects stay untouched; the update installs over the current app.</string>
+    <string name="updater_download">Download update</string>
+    <string name="updater_later">Later</string>
+    <string name="updater_downloading_title">Downloading update</string>
+    <string name="updater_downloading_format">Downloading… %1$d%%</string>
+    <string name="updater_ready_message">Download complete. Tap Install to update the app.</string>
+    <string name="updater_install">Install</string>
+    <string name="updater_install_permission_message">Android needs your permission to install from this app. Tap Install, allow it in Settings, then come back and tap Install again.</string>
+    <string name="updater_failed_title">Update failed</string>
+    <string name="updater_download_failed">The update couldn\'t be downloaded. Check your connection and try again.</string>
+    <string name="updater_retry">Try again</string>
     <string name="action_replay_wizard">Replay Setup Wizard</string>
 
     <string name="action_import_local_file_upscale">Import Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>

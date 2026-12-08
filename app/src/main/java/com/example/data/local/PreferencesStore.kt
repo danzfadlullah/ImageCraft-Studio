@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AiExecutionMode
@@ -22,6 +23,7 @@ class PreferencesStore(private val context: Context) {
         val THEME_STYLE = stringPreferencesKey("theme_style")
         val BRIGHTNESS_MODE = stringPreferencesKey("brightness_mode")
         val AI_EXECUTION_MODE = stringPreferencesKey("ai_execution_mode")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     }
 
     private fun personalGeminiKeyFor(uid: String) = stringPreferencesKey("gemini_api_key_$uid")
@@ -49,6 +51,16 @@ class PreferencesStore(private val context: Context) {
         runCatching {
             ThemeBrightnessMode.valueOf(prefs[Keys.BRIGHTNESS_MODE].orEmpty())
         }.getOrDefault(ThemeBrightnessMode.SYSTEM)
+    }
+
+    val lastUpdateCheckMs: Flow<Long> = context.studioDataStore.data.map { prefs ->
+        prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
+    }
+
+    suspend fun saveLastUpdateCheckMs(valueMs: Long) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_MS] = valueMs
+        }
     }
 
     val aiExecutionMode: Flow<AiExecutionMode> = context.studioDataStore.data.map { prefs ->

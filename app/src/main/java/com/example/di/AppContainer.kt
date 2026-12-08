@@ -11,6 +11,7 @@ import com.example.engine.ai.CloudGeminiClient
 import com.example.engine.ai.LocalDiffusionClient
 import com.example.engine.ai.LocalLlmRunner
 import com.example.engine.ai.ModelHubRepository
+import com.example.engine.update.AppUpdateChecker
 import com.example.ui.viewmodel.EditorViewModel
 import com.example.ui.viewmodel.ModelHubViewModel
 import com.example.ui.viewmodel.StudioHubViewModel
@@ -32,6 +33,7 @@ class AppContainer(context: Context) {
     val localLlmRunner = LocalLlmRunner(appContext)
     val cloudGeminiClient = CloudGeminiClient()
     val localDiffusionClient = LocalDiffusionClient()
+    val appUpdateChecker = AppUpdateChecker(appContext)
 
     val viewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -43,7 +45,8 @@ class AppContainer(context: Context) {
                         projectRepository = projectRepository,
                         modelHubRepository = modelHubRepository,
                         preferencesStore = preferencesStore,
-                        authSessionManager = authSessionManager
+                        authSessionManager = authSessionManager,
+                        appUpdateChecker = appUpdateChecker
                     ) as T
                 modelClass.isAssignableFrom(ModelHubViewModel::class.java) ->
                     ModelHubViewModel(
