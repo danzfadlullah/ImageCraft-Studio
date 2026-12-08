@@ -185,7 +185,7 @@ jobs:
           if [ "$SIGNED" = "true" ]; then
             printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — release APK and AAB, signed with the repository owner's upload keystore." "" "To build it yourself, see the Local build section of the README." > release-body.md
           else
-            printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — CI-built APK (debug-signed) because no keystore secret is configured on this repository yet." "" "This is not an upload-key-signed release APK. For a Play-Store-ready release, add the KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets (see README, CI/CD & releases), then push a new tag." > release-body.md
+            printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — CI-built APK (debug-signed) because no keystore secret is configured on this repository yet." "" "This is not an upload-key-signed release APK. For a Play-Store-ready release, add the KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets, then push a new tag." > release-body.md
           fi
           if [ "$VT_CONFIGURED" = "true" ] && [ -f vt-scan-report.json ]; then
             printf '%s\n' "" "VirusTotal:" >> release-body.md
