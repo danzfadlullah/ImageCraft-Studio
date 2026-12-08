@@ -2,40 +2,42 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Darkroom Studio calibrated neutral dark palette
-val ObsidianBg = Color(0xFF0E1014)
-val StudioCanvasBg = Color(0xFF161920)
-val GraphiteSurface = Color(0xFF1C2029)
-val ElevatedPanel = Color(0xFF242934)
-val HighSurface = Color(0xFF2C3240)
-val HairlineBorder = Color(0xFF2E3442)
+// Senja Studio: warm paper neutrals with a single clay accent.
+// Used by the default theme style (StudioThemeStyle.DARKROOM_STUDIO, kept as
+// the persisted enum name so existing preferences keep working).
+val SenjaBg = Color(0xFF211712)
+val SenjaCanvas = Color(0xFF2B1E16)
+val SenjaSurface = Color(0xFF34251B)
+val SenjaElevated = Color(0xFF413024)
+val SenjaHigh = Color(0xFF4E3828)
+val SenjaBorder = Color(0xFF5C4634)
 
-// Darkroom Studio calibrated neutral light palette
-val DarkroomLightBg = Color(0xFFF3F5F8)
-val DarkroomLightCanvas = Color(0xFFE7EBF1)
-val DarkroomLightSurface = Color(0xFFFFFFFF)
-val DarkroomLightSurfaceVar = Color(0xFFE2E8F0)
-val DarkroomLightBorder = Color(0xFFCBD5E1)
-val DarkroomLightTextPrimary = Color(0xFF0F172A)
-val DarkroomLightTextSecondary = Color(0xFF475569)
+val SenjaLightBg = Color(0xFFFBF5EC)
+val SenjaLightCanvas = Color(0xFFF5EADC)
+val SenjaLightSurface = Color(0xFFFFFCF6)
+val SenjaLightSurfaceVar = Color(0xFFF0E4D0)
+val SenjaLightBorder = Color(0xFFDDC6A8)
+val SenjaLightTextPrimary = Color(0xFF2E2015)
+val SenjaLightTextSecondary = Color(0xFF75604C)
 
-val StudioCyan = Color(0xFF38BDF8)
-val StudioCyanDim = Color(0xFF0284C7)
-val StudioCyanContainer = Color(0xFF103347)
-val StudioCyanLightContainer = Color(0xFFE0F2FE)
+// Clay accent, matching the terracotta launcher mark (#A34A24).
+val SenjaClay = Color(0xFFEE9B66)
+val SenjaClayDim = Color(0xFFA34A24)
+val SenjaClayContainer = Color(0xFF5A2E17)
+val SenjaClayLightContainer = Color(0xFFF6DECF)
 
-val AmberGold = Color(0xFFF59E0B)
-val AmberGoldDark = Color(0xFFD97706)
-val AmberGoldContainer = Color(0xFF3A280A)
-val AmberGoldLightContainer = Color(0xFFFEF3C7)
+val AmberGold = Color(0xFFE8A33D)
+val AmberGoldDark = Color(0xFFA86A0F)
+val AmberGoldContainer = Color(0xFF4A3410)
+val AmberGoldLightContainer = Color(0xFFFBEBBE)
 
-val EmeraldSuccess = Color(0xFF22C55E)
-val EmeraldSuccessDark = Color(0xFF15803D)
-val CrimsonError = Color(0xFFEF4444)
+val EmeraldSuccess = Color(0xFF6FBF73)
+val EmeraldSuccessDark = Color(0xFF3E7C3A)
+val CrimsonError = Color(0xFFE05252)
 
-val TextPrimary = Color(0xFFF1F5F9)
-val TextSecondary = Color(0xFF94A3B8)
-val TextMuted = Color(0xFF64748B)
+val TextPrimary = Color(0xFFF8EEE2)
+val TextSecondary = Color(0xFFCDB6A2)
+val TextMuted = Color(0xFFA68B74)
 
 // Curve & Histogram Channel Colors
 val ChannelMasterColor = Color(0xFFF8FAFC)

@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ImageCraft Studio</string>
-    <string name="studio_subtitle">Layer Non-Destruktif · Kurva · AI On-Device</string>
+    <string name="studio_subtitle">Foto kamu, diedit dengan lembut — layer, kurva &amp; AI di perangkat</string>
+    <string name="hub_greeting_title">Mau buat apa hari ini?</string>
+    <string name="hub_greeting_subtitle">Mulai dari foto, beberapa kata, atau kanvas kosong.</string>
     <string name="language_title">Bahasa</string>
     <string name="ai_model_hub_title">Hub Model AI &amp; Impor</string>
     <string name="hub_active_model_status">Aktif: %1$s (%2$s GB RAM)</string>
     <string name="hub_builtin_status">AI Offline Bawaan · %1$s GB RAM · %2$s</string>
 
     <string name="action_open_photo">Buka Foto</string>
-    <string name="action_open_photo_desc">Pilih dari galeri</string>
+    <string name="action_open_photo_desc">Pilih dari galerimu</string>
     <string name="action_text_to_image">Prompt ke Gambar</string>
-    <string name="action_text_to_image_desc">Sintesis offline</string>
+    <string name="action_text_to_image_desc">Ubah kata jadi draf pertama</string>
     <string name="action_blank_canvas">Kanvas Kosong Baru (1080×1350)</string>
     <string name="default_photo_title">Foto Studio</string>
     <string name="blank_canvas_title">Kanvas Kosong</string>
     <string name="ai_art_prefix">Karya AI</string>
 
-    <string name="section_studio_samples">Foto Contoh Studio</string>
+    <string name="section_studio_samples">Baru di sini? Coba foto contoh</string>
     <string name="sample_portrait">Potret Studio</string>
     <string name="sample_landscape">Danau Alpen</string>
     <string name="sample_neon">Gang Neon Malam</string>
-    <string name="section_recent_projects">Proyek Terbaru</string>
-    <string name="empty_projects_title">Belum ada proyek</string>
-    <string name="empty_projects_hint">Buka foto dari galeri atau ketuk foto contoh di atas untuk mulai menyunting.</string>
+    <string name="section_recent_projects">Karya terakhirmu</string>
+    <string name="empty_projects_title">Belum ada proyek. Yuk, buat yang pertama.</string>
+    <string name="empty_projects_hint">Buka foto dari galerimu, atau ketuk foto contoh di atas. Hasil editanmu tetap milikmu, di perangkat ini.</string>
     <string name="project_meta_format">%1$d×%2$d · %3$d layer</string>
 
     <string name="action_delete">Hapus</string>
@@ -155,7 +157,7 @@
     <string name="export_jpg_label">Ekspor JPEG (Kualitas Tinggi 95%)</string>
     <string name="badge_original_before">ASLI</string>
 
-    <string name="wizard_welcome_title">Pengaturan Awal Studio</string>
+    <string name="wizard_welcome_title">Selamat datang di ImageCraft Studio</string>
     <string name="wizard_step_counter">Langkah %1$d dari %2$d</string>
     <string name="wizard_skip">Lewati</string>
     <string name="wizard_lang_title">Pilih Bahasa Antarmuka</string>
@@ -167,8 +169,8 @@
     <string name="mode_dark">Gelap</string>
     <string name="mode_light">Terang</string>
     <string name="theme_style_label">Gaya Antarmuka Studio</string>
-    <string name="theme_darkroom">Darkroom Studio</string>
-    <string name="theme_darkroom_desc">Nuansa obsidian pro &amp; aksen emas studio</string>
+    <string name="theme_darkroom">Studio Senja</string>
+    <string name="theme_darkroom_desc">Kertas hangat &amp; terracotta, lembut di malam hari</string>
     <string name="theme_material3">Material Design 3</string>
     <string name="theme_material3_desc">Palet tonal Material You yang ekspresif &amp; modern</string>
     <string name="theme_minimalist">Minimalis Monokrom</string>
@@ -178,7 +180,7 @@
     <string name="wizard_live_preview_title">Pratinjau Tema Langsung</string>
     <string name="wizard_live_preview_desc">Kurva, layer, dan kontrol AI langsung menyesuaikan palet ini.</string>
     <string name="wizard_cloud_title">AI Perangkat &amp; Cloud Opsional</string>
-    <string name="wizard_cloud_desc">ImageCraft berjalan 100% offline secara bawaan. Login Google opsional untuk memakai Gemini Cloud pribadi.</string>
+    <string name="wizard_cloud_desc">ImageCraft berjalan sepenuhnya offline secara bawaan. Masuk dengan Google hanya bila kamu ingin AI cloud opsionalnya.</string>
     <string name="low_spec_cloud_suggestion">RAM perangkat terbatas untuk LLM lokal. Login Google Cloud Gemini memberi respons lebih cepat tanpa membebani memori.</string>
     <string name="google_signin_benefits">Pilih Firebase AI Logic atau API Key Gemini pribadi per akun Google — alat offline tetap aktif sepenuhnya.</string>
     <string name="action_sign_in_google">Masuk dengan Google</string>

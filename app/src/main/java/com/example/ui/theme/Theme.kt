@@ -34,58 +34,59 @@ data class StudioUiConfig(
 
 val LocalStudioUiConfig = staticCompositionLocalOf { StudioUiConfig() }
 
+// Senja Studio (default): warm paper neutrals, clay accent, soft brown ink.
 private val DarkroomDarkScheme = darkColorScheme(
-    primary = StudioCyan,
-    onPrimary = ObsidianBg,
-    primaryContainer = StudioCyanContainer,
+    primary = SenjaClay,
+    onPrimary = SenjaBg,
+    primaryContainer = SenjaClayContainer,
     onPrimaryContainer = TextPrimary,
     secondary = AmberGold,
-    onSecondary = ObsidianBg,
+    onSecondary = SenjaBg,
     secondaryContainer = AmberGoldContainer,
     onSecondaryContainer = TextPrimary,
     tertiary = EmeraldSuccess,
-    onTertiary = ObsidianBg,
-    background = ObsidianBg,
+    onTertiary = SenjaBg,
+    background = SenjaBg,
     onBackground = TextPrimary,
-    surface = GraphiteSurface,
+    surface = SenjaSurface,
     onSurface = TextPrimary,
-    surfaceVariant = ElevatedPanel,
+    surfaceVariant = SenjaElevated,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = ObsidianBg,
-    surfaceContainerLow = StudioCanvasBg,
-    surfaceContainer = GraphiteSurface,
-    surfaceContainerHigh = ElevatedPanel,
-    surfaceContainerHighest = HighSurface,
-    outline = HairlineBorder,
-    outlineVariant = HairlineBorder.copy(alpha = 0.65f),
+    surfaceContainerLowest = SenjaBg,
+    surfaceContainerLow = SenjaCanvas,
+    surfaceContainer = SenjaSurface,
+    surfaceContainerHigh = SenjaElevated,
+    surfaceContainerHighest = SenjaHigh,
+    outline = SenjaBorder,
+    outlineVariant = SenjaBorder.copy(alpha = 0.65f),
     error = CrimsonError,
     onError = TextPrimary
 )
 
 private val DarkroomLightScheme = lightColorScheme(
-    primary = StudioCyanDim,
+    primary = SenjaClayDim,
     onPrimary = Color.White,
-    primaryContainer = StudioCyanLightContainer,
-    onPrimaryContainer = DarkroomLightTextPrimary,
+    primaryContainer = SenjaClayLightContainer,
+    onPrimaryContainer = SenjaLightTextPrimary,
     secondary = AmberGoldDark,
     onSecondary = Color.White,
     secondaryContainer = AmberGoldLightContainer,
-    onSecondaryContainer = DarkroomLightTextPrimary,
+    onSecondaryContainer = SenjaLightTextPrimary,
     tertiary = EmeraldSuccessDark,
     onTertiary = Color.White,
-    background = DarkroomLightBg,
-    onBackground = DarkroomLightTextPrimary,
-    surface = DarkroomLightSurface,
-    onSurface = DarkroomLightTextPrimary,
-    surfaceVariant = DarkroomLightSurfaceVar,
-    onSurfaceVariant = DarkroomLightTextSecondary,
-    surfaceContainerLowest = DarkroomLightSurface,
-    surfaceContainerLow = DarkroomLightCanvas,
-    surfaceContainer = DarkroomLightBg,
-    surfaceContainerHigh = DarkroomLightSurfaceVar,
-    surfaceContainerHighest = Color(0xFFD5DCE6),
-    outline = DarkroomLightBorder,
-    outlineVariant = DarkroomLightBorder.copy(alpha = 0.6f),
+    background = SenjaLightBg,
+    onBackground = SenjaLightTextPrimary,
+    surface = SenjaLightSurface,
+    onSurface = SenjaLightTextPrimary,
+    surfaceVariant = SenjaLightSurfaceVar,
+    onSurfaceVariant = SenjaLightTextSecondary,
+    surfaceContainerLowest = SenjaLightSurface,
+    surfaceContainerLow = SenjaLightCanvas,
+    surfaceContainer = SenjaLightBg,
+    surfaceContainerHigh = SenjaLightSurfaceVar,
+    surfaceContainerHighest = Color(0xFFE7DAC3),
+    outline = SenjaLightBorder,
+    outlineVariant = SenjaLightBorder.copy(alpha = 0.6f),
     error = CrimsonError,
     onError = Color.White
 )
@@ -259,11 +260,11 @@ private val ClassicWarmLightScheme = lightColorScheme(
 )
 
 val ImageCraftShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 val MinimalistShapes = Shapes(

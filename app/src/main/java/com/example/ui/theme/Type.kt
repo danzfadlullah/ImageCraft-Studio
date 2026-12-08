@@ -28,26 +28,28 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
+// Plus Jakarta Sans throughout: one friendly voice for headings and body.
+// JetBrains Mono stays only for numeric metadata labels (labelMedium below).
 val ImageCraftTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = SpaceGroteskFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = SpaceGroteskFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.25).sp
     ),
+    headlineSmall = TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.15).sp
+    ),
     titleLarge = TextStyle(
-        fontFamily = SpaceGroteskFamily,
+        fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
-        lineHeight = 24.sp
+        lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
         fontFamily = PlusJakartaSansFamily,

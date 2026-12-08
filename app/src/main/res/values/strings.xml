@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ImageCraft Studio</string>
-    <string name="studio_subtitle">Non-destructive Layers · Curves · On-Device AI</string>
+    <string name="studio_subtitle">Your photos, gently edited — layers, curves &amp; on-device AI</string>
+    <string name="hub_greeting_title">What would you like to create today?</string>
+    <string name="hub_greeting_subtitle">Start from a photo, a few words, or a blank canvas.</string>
     <string name="language_title">Language</string>
     <string name="ai_model_hub_title">AI Model Hub &amp; Importer</string>
     <string name="hub_active_model_status">Active: %1$s (%2$s GB RAM)</string>
     <string name="hub_builtin_status">Built-in Offline AI · %1$s GB RAM · %2$s</string>
 
     <string name="action_open_photo">Open Photo</string>
-    <string name="action_open_photo_desc">Import from gallery</string>
+    <string name="action_open_photo_desc">Choose from your gallery</string>
     <string name="action_text_to_image">Prompt to Art</string>
-    <string name="action_text_to_image_desc">Offline synthesis</string>
+    <string name="action_text_to_image_desc">Turn words into a first draft</string>
     <string name="action_blank_canvas">New Blank Canvas (1080×1350)</string>
     <string name="default_photo_title">Studio Photo</string>
     <string name="blank_canvas_title">Blank Canvas</string>
     <string name="ai_art_prefix">AI Art</string>
 
-    <string name="section_studio_samples">Studio Sample Photos</string>
+    <string name="section_studio_samples">New here? Try a sample</string>
     <string name="sample_portrait">Studio Portrait</string>
     <string name="sample_landscape">Alpine Lake</string>
     <string name="sample_neon">Cyber Rain Alley</string>
-    <string name="section_recent_projects">Recent Projects</string>
-    <string name="empty_projects_title">No projects yet</string>
-    <string name="empty_projects_hint">Open a photo or tap a studio sample above to begin editing.</string>
+    <string name="section_recent_projects">Your recent work</string>
+    <string name="empty_projects_title">No projects yet. Let us make one.</string>
+    <string name="empty_projects_hint">Open a photo from your gallery, or tap a sample above — your edits stay yours, on this device.</string>
     <string name="project_meta_format">%1$d×%2$d · %3$d layers</string>
 
     <string name="action_delete">Delete</string>
@@ -155,7 +157,7 @@
     <string name="export_jpg_label">Export JPEG (95% High Quality)</string>
     <string name="badge_original_before">ORIGINAL</string>
 
-    <string name="wizard_welcome_title">ImageCraft Setup</string>
+    <string name="wizard_welcome_title">Welcome to ImageCraft Studio</string>
     <string name="wizard_step_counter">Step %1$d of %2$d</string>
     <string name="wizard_skip">Skip</string>
     <string name="wizard_lang_title">Choose Your Language</string>
@@ -167,8 +169,8 @@
     <string name="mode_dark">Dark</string>
     <string name="mode_light">Light</string>
     <string name="theme_style_label">Studio Interface Style</string>
-    <string name="theme_darkroom">Darkroom Studio</string>
-    <string name="theme_darkroom_desc">Pro obsidian slate &amp; studio gold accents</string>
+    <string name="theme_darkroom">Senja Studio</string>
+    <string name="theme_darkroom_desc">Warm paper &amp; terracotta, soft after dark</string>
     <string name="theme_material3">Material Design 3</string>
     <string name="theme_material3_desc">Expressive Material You tonal palettes &amp; pill surfaces</string>
     <string name="theme_minimalist">Minimalist Mono</string>
@@ -178,7 +180,7 @@
     <string name="wizard_live_preview_title">Live Theme Preview</string>
     <string name="wizard_live_preview_desc">Curves, layers, and AI controls adapt instantly to this palette.</string>
     <string name="wizard_cloud_title">Device AI &amp; Optional Cloud</string>
-    <string name="wizard_cloud_desc">ImageCraft works 100% offline by default. Optionally link Google to unlock personal Gemini Cloud AI.</string>
+    <string name="wizard_cloud_desc">ImageCraft works fully offline by default. Sign in with Google only if you want its optional cloud AI.</string>
     <string name="low_spec_cloud_suggestion">Low local LLM headroom detected. Optional Google Cloud Gemini gives faster complex edits without draining RAM.</string>
     <string name="google_signin_benefits">Use Firebase AI Logic or your personal Gemini API key per Google account — zero lock-in, offline tools stay free.</string>
     <string name="action_sign_in_google">Sign in with Google</string>

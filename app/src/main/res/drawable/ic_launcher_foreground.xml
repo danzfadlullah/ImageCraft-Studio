@@ -1,8 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_imagecraft_logo"
-        android:gravity="center" />
-</layer-list>
+<!--
+  Senja Terracotta mark: a cream photo frame with a low sun and mountain line
+  over a terracotta field. Mirrors drawable-nodpi/ic_imagecraft_logo.png and
+  the legacy mipmap PNGs; keep the three in sync when the mark changes.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- photo frame -->
+    <path
+        android:pathData="M31.6,26.8 H76.3 A9.5,9.5 0 0 1 85.8,36.3 V70.4 A9.5,9.5 0 0 1 76.3,79.9 H31.6 A9.5,9.5 0 0 1 22.1,70.4 V36.3 A9.5,9.5 0 0 1 31.6,26.8 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="5.7"
+        android:strokeColor="#FFF1DE"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- sun -->
+    <path
+        android:pathData="M42.1,41.1 A5.7,5.7 0 1 1 30.7,41.1 A5.7,5.7 0 1 1 42.1,41.1 Z"
+        android:fillColor="#F4B95E" />
+    <!-- mountain line -->
+    <path
+        android:pathData="M29,73.9 L45.5,54.9 L57.1,66.1 L66.6,57.8 L79.2,73.9"
+        android:fillColor="#00000000"
+        android:strokeWidth="5.7"
+        android:strokeColor="#FFF1DE"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
