@@ -134,8 +134,8 @@ jobs:
         run: |
           mkdir -p dist
           if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
-            cp app/build/outputs/apk/release/*.apk dist/
-            cp app/build/outputs/bundle/release/*.aab dist/
+            cp app/build/outputs/apk/release/*.apk "dist/ImageCraft-Studio-${{ github.ref_name }}.apk"
+            cp app/build/outputs/bundle/release/*.aab "dist/ImageCraft-Studio-${{ github.ref_name }}.aab"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             cp app/build/outputs/apk/debug/*.apk "dist/ImageCraft-Studio-${{ github.ref_name }}-ci-debug-signed.apk"
