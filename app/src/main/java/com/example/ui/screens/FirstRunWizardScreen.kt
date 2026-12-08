@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.FIREBASE_NOT_CONFIGURED
 import com.example.model.CloudGeminiPath
 import com.example.model.DeviceCapabilityProfile
 import com.example.model.GoogleAccountSession
@@ -578,7 +579,11 @@ fun FirstRunWizardScreen(
 
                                     if (!authErrorMessage.isNullOrBlank()) {
                                         Text(
-                                            text = authErrorMessage,
+                                            text = if (authErrorMessage == FIREBASE_NOT_CONFIGURED) {
+                                                stringResource(R.string.firebase_not_configured_message)
+                                            } else {
+                                                authErrorMessage
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error
                                         )

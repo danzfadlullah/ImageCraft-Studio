@@ -198,6 +198,7 @@
     <string name="studio_settings_title">Studio Settings</string>
     <string name="google_cloud_section_title">Optional Google Cloud Gemini</string>
     <string name="google_cloud_optional_hint">Stay offline anytime, or sign in with Google to use Firebase AI or your own Gemini API key.</string>
+    <string name="firebase_not_configured_message">Google sign-in isn\'t set up in this build (Firebase configuration is missing), so cloud AI is unavailable. Offline editing and on-device AI work as usual.</string>
     <string name="action_replay_wizard">Replay Setup Wizard</string>
 
     <string name="action_import_local_file_upscale">Import Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>

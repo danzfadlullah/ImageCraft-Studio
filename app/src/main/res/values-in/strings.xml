@@ -198,6 +198,7 @@
     <string name="studio_settings_title">Pengaturan Studio</string>
     <string name="google_cloud_section_title">Gemini Cloud Google (Opsional)</string>
     <string name="google_cloud_optional_hint">Tetap offline kapan saja, atau masuk Google untuk memakai Firebase AI maupun API Key Gemini pribadi.</string>
+    <string name="firebase_not_configured_message">Masuk Google belum disiapkan di build ini (konfigurasi Firebase tidak ada), jadi AI cloud tidak tersedia. Edit foto offline dan AI di perangkat tetap berfungsi seperti biasa.</string>
     <string name="action_replay_wizard">Putar Ulang Wizard Awal</string>
 
     <string name="action_import_local_file_upscale">Impor Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>

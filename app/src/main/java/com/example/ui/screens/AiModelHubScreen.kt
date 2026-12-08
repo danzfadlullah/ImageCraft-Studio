@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.engine.ai.DeviceProfiler
+import com.example.engine.ai.FIREBASE_NOT_CONFIGURED
 import com.example.model.CloudGeminiPath
 import com.example.model.CompatibilityRating
 import com.example.model.DeviceCapabilityProfile
@@ -277,7 +278,11 @@ fun AiModelHubScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = uiState.errorMessage ?: uiState.statusMessage.orEmpty(),
+                            text = if (uiState.errorMessage == FIREBASE_NOT_CONFIGURED) {
+                                stringResource(R.string.firebase_not_configured_message)
+                            } else {
+                                uiState.errorMessage ?: uiState.statusMessage.orEmpty()
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)

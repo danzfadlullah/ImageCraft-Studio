@@ -39,6 +39,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+// UI maps this sentinel to a localized string; never show it raw.
+const val FIREBASE_NOT_CONFIGURED = "FIREBASE_NOT_CONFIGURED"
+
+class FirebaseNotConfiguredException : IllegalStateException(FIREBASE_NOT_CONFIGURED)
+
 class AuthSessionManager(
     private val appContext: Context,
     private val preferencesStore: PreferencesStore
@@ -147,9 +152,9 @@ class AuthSessionManager(
 
     suspend fun signInInteractive(activity: Activity): Result<GoogleAccountSession> {
         val auth = firebaseAuthOrNull
-            ?: return Result.failure(IllegalStateException("Firebase is not configured in this build: missing google-services.json"))
+            ?: return Result.failure(FirebaseNotConfiguredException())
         val clientId = webClientIdOrNull(activity)
-            ?: return Result.failure(IllegalStateException("Google Sign-In configuration missing: default_web_client_id"))
+            ?: return Result.failure(FirebaseNotConfiguredException())
 
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
         val request = GetCredentialRequest.Builder()
