@@ -151,14 +151,52 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # VirusTotal scan (informational only, never blocks the release): when
+      # VIRUSTOTAL_API_KEY is configured, every release artifact is uploaded and
+      # scanned, and the results with links to VirusTotal go into the release
+      # body. Without the key the scan is skipped with a warning and the body
+      # is stamped as unscanned — add the secret to turn scanning on.
+      - name: Check VirusTotal API key secret
+        id: virustotal
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          if [ -n "$VIRUSTOTAL_API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::VIRUSTOTAL_API_KEY secret is empty — release artifacts will NOT be scanned with VirusTotal. Add the secret to turn the scan gate on."
+          fi
+
+      - name: Scan release artifacts with VirusTotal
+        if: steps.virustotal.outputs.configured == 'true'
+        continue-on-error: true
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: python3 scripts/virustotal_scan.py dist/*
+
       - name: Write release body
         env:
           SIGNED: ${{ steps.assets.outputs.signed }}
+          VT_CONFIGURED: ${{ steps.virustotal.outputs.configured }}
         run: |
           if [ "$SIGNED" = "true" ]; then
             printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — release APK and AAB, signed with the repository owner's upload keystore." "" "To build it yourself, see the Local build section of the README." > release-body.md
           else
             printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — CI-built APK (debug-signed) because no keystore secret is configured on this repository yet." "" "This is not an upload-key-signed release APK. For a Play-Store-ready release, add the KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets (see README, CI/CD & releases), then push a new tag." > release-body.md
+          fi
+          if [ "$VT_CONFIGURED" = "true" ] && [ -f vt-scan-report.json ]; then
+            printf '%s\n' "" "VirusTotal scan results for this release (informational — detections do not block publishing):" >> release-body.md
+            python3 - <<'PY' >> release-body.md
+          import json
+          for r in json.load(open("vt-scan-report.json")):
+              s = r["stats"]
+              print(f"- {r['file']}: malicious={s.get('malicious', 0)}, suspicious={s.get('suspicious', 0)}, harmless={s.get('harmless', 0)}, undetected={s.get('undetected', 0)} — {r.get('virustotal_url', '')}")
+          PY
+          elif [ "$VT_CONFIGURED" = "true" ]; then
+            printf '%s\n' "" "WARNING: the VirusTotal scan could not be completed for this release (see the workflow run log); published unscanned." >> release-body.md
+          else
+            printf '%s\n' "" "WARNING: this artifact was NOT scanned with VirusTotal because VIRUSTOTAL_API_KEY is not configured on this repository." >> release-body.md
           fi
           cat release-body.md
 

@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  <strong>English</strong> | <a href="README.id.md">Bahasa Indonesia</a> | <a href="README.es.md">Español</a> | <a href="README.ja.md">日本語</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
     <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="Build status">
   </a>
@@ -112,6 +116,16 @@ The [`build.yml`](.github/workflows/build.yml) workflow:
   - If they are not, the release contains the CI-built APK (debug-signed) and says so
     in the release body — add the three secrets when you are ready for a
     Play-Store-ready release.
+
+- **VirusTotal scan (informational)** — when the `VIRUSTOTAL_API_KEY` secret is
+  set, every release artifact is uploaded to VirusTotal
+  ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) before the GitHub
+  Release is created, and the scan results — with a link to each file's
+  VirusTotal page — are written into the release body. Detections are reported
+  for transparency; they never block or cancel the release. Get a free API key
+  from your VirusTotal account page and add it as a repository secret. Without
+  the key, the scan is skipped with a warning and the release body is stamped
+  as unscanned.
 
 Before tagging a release, bump `versionCode` and `versionName` in
 `app/build.gradle.kts`, then:
