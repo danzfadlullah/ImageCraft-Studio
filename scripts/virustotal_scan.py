@@ -41,7 +41,7 @@ from collections import Counter
 
 API_BASE = os.environ.get("VT_API_BASE", "https://www.virustotal.com/api/v3").rstrip("/")
 API_KEY = os.environ.get("VIRUSTOTAL_API_KEY", "")
-POLL_INTERVAL = int(os.environ.get("VT_POLL_INTERVAL_SEC", "10"))
+POLL_INTERVAL = int(os.environ.get("VT_POLL_INTERVAL_SEC", "20"))  # free tier allows ~4 req/min
 TIMEOUT = int(os.environ.get("VT_TIMEOUT_SEC", "900"))
 DIRECT_LIMIT = 32 * 1024 * 1024
 REPORT = "vt-scan-report.json"
@@ -140,6 +140,25 @@ def upload(path):
     return _extract(api_request("POST", url, data=body, headers=headers, timeout=600), "id")
 
 
+def fetch_existing_report(sha256):
+    """Return (stats, results) if VirusTotal already analyzed this exact file.
+
+    Saves an upload (and its quota) on rebuilds with identical content.
+    Returns None when the hash is unknown (HTTP 404); other errors propagate.
+    """
+    try:
+        data = api_request("GET", f"{API_BASE}/files/{sha256}")["data"]
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    attrs = data.get("attributes", {}) if isinstance(data, dict) else {}
+    stats, results = attrs.get("last_analysis_stats"), attrs.get("last_analysis_results")
+    if isinstance(stats, dict) and isinstance(results, dict):
+        return stats, results
+    return None
+
+
 def wait_for_analysis(analysis_id):
     deadline = time.time() + TIMEOUT
     while True:
@@ -231,8 +250,14 @@ def main(argv):
                  "virustotal_url": f"https://www.virustotal.com/gui/file/{sha256}"}
         print(f"Scanning {path} ({os.path.getsize(path)} bytes) on VirusTotal...")
         try:
-            analysis_id = upload(path)
-            stats, engine_results = wait_for_analysis(analysis_id)
+            existing = fetch_existing_report(sha256)
+            if existing is not None:
+                stats, engine_results = existing
+                analysis_id = f"cached:{sha256[:12]}"
+                print("  already analyzed by VirusTotal; reusing its report (no upload)")
+            else:
+                analysis_id = upload(path)
+                stats, engine_results = wait_for_analysis(analysis_id)
             if isinstance(engine_results, list):  # defensive: some shapes use a list
                 engine_results = {r.get("engine_name", "?"): r for r in engine_results if isinstance(r, dict)}
             elif not isinstance(engine_results, dict):
