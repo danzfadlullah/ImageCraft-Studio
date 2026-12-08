@@ -75,6 +75,15 @@ bundled via the wrapper.
 ./gradlew :app:assembleDebug       # debug APK → app/build/outputs/apk/debug/
 ```
 
+On a clean checkout, generate the debug keystore first (the debug signing config
+points at `./debug.keystore` — CI does this automatically):
+
+```bash
+keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Android Debug,O=Android,C=US"
+```
+
 A release build needs your own upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD`,
 `KEY_PASSWORD` — see the `signingConfigs` block in `app/build.gradle.kts`):
 
