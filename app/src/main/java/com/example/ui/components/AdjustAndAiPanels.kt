@@ -13,12 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Flip
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
@@ -49,13 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.PresetEntity
-import com.example.engine.image.ProceduralArtStyle
 import com.example.model.AspectRatioOption
 import com.example.model.FilterPreset
-import com.example.model.InstalledAiModel
 import com.example.model.ToneAdjustments
-import com.example.ui.screens.PromptGenerateDialog
-import com.example.ui.theme.LocalStudioUiConfig
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -292,218 +283,6 @@ private fun filterLabel(preset: FilterPreset): String = when (preset) {
     FilterPreset.CYBER_NEON -> "Cyber Neon"
     FilterPreset.MATTE_EDITORIAL -> "Matte Edit"
     FilterPreset.BLEACH_BYPASS -> "Bleach Bypass"
-}
-
-@Composable
-fun AiStudioPanel(
-    activeAiModel: InstalledAiModel?,
-    onAutoRemoveBackground: () -> Unit,
-    onOneTapEnhance: () -> Unit,
-    onOpenUpscaler: () -> Unit,
-    onGenerateLayerFromPrompt: (String, ProceduralArtStyle) -> Unit,
-    onApplyAiGradingGoal: (String) -> Unit,
-    onOpenModelHub: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var showPromptDialog by remember { mutableStateOf(false) }
-    var showGradeDialog by remember { mutableStateOf(false) }
-    val uiConfig = LocalStudioUiConfig.current
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // Active AI Engine Banner
-        Card(
-            onClick = onOpenModelHub,
-            colors = CardDefaults.cardColors(containerColor = uiConfig.accentGoldContainer),
-            border = BorderStroke(1.dp, uiConfig.accentGold.copy(alpha = 0.55f)),
-            shape = MaterialTheme.shapes.small
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.Memory, contentDescription = null, tint = uiConfig.accentGold, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = activeAiModel?.displayName ?: stringResource(R.string.builtin_ai_ready),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.action_switch_model),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = uiConfig.accentGold
-                )
-            }
-        }
-
-        // Primary Offline AI Actions + Upscaler
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = onAutoRemoveBackground,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .testTag("ai_remove_bg_button"),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Icon(Icons.Default.ContentCut, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.ai_remove_bg),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Button(
-                onClick = onOneTapEnhance,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .testTag("ai_one_tap_enhance_button"),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = uiConfig.accentGold,
-                    contentColor = MaterialTheme.colorScheme.onSecondary
-                )
-            ) {
-                Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.ai_one_tap_enhance),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = onOpenUpscaler,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .testTag("ai_upscale_button"),
-                border = BorderStroke(1.dp, uiConfig.accentGold)
-            ) {
-                Icon(Icons.Default.HighQuality, contentDescription = null, modifier = Modifier.size(16.dp), tint = uiConfig.accentGold)
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.ai_upscale_short),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
-                onClick = { showPromptDialog = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .testTag("ai_prompt_layer_button"),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.ai_generate_layer),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
-                onClick = { showGradeDialog = true },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .testTag("ai_llm_colorist_button"),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Icon(Icons.Default.Memory, contentDescription = null, modifier = Modifier.size(16.dp), tint = uiConfig.accentGold)
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.ai_llm_colorist),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-
-    if (showPromptDialog) {
-        PromptGenerateDialog(
-            onDismiss = { showPromptDialog = false },
-            onConfirm = { prompt, style ->
-                showPromptDialog = false
-                onGenerateLayerFromPrompt(prompt, style)
-            }
-        )
-    }
-
-    if (showGradeDialog) {
-        var goal by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showGradeDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.ai_llm_colorist), color = MaterialTheme.colorScheme.onSurface) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.ai_colorist_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = goal,
-                        onValueChange = { goal = it },
-                        placeholder = { Text(stringResource(R.string.ai_colorist_hint)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showGradeDialog = false
-                        onApplyAiGradingGoal(goal.ifBlank { "Cinematic sunset warm film" })
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = uiConfig.accentGold,
-                        contentColor = MaterialTheme.colorScheme.onSecondary
-                    )
-                ) {
-                    Text(stringResource(R.string.action_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showGradeDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
-    }
 }
 
 @Composable

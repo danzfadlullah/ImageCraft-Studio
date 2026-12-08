@@ -244,4 +244,16 @@
     <string name="chip_remove_bg">Hapus latar belakang dengan bersih</string>
     <string name="chip_upscale_2x">Upscale foto 2x lebih tajam</string>
     <string name="chip_cinematic_curve">Terapkan kurva sinematik moody</string>
+    <string name="chip_generate_image">Buat gambar pemandangan gunung senja</string>
+    <string name="chip_enhance_photo">Sempurnakan &amp; pertajam detail foto</string>
+    <string name="ai_all_in_one_button">AI</string>
+    <string name="ai_all_in_one_title">AI All-in-One</string>
+    <string name="ai_all_in_one_subtitle">Buat gambar, sempurnakan foto, upscale, ganti background, atau rapikan baju hanya lewat prompt.</string>
+    <string name="ai_toggle_offline">Offline</string>
+    <string name="ai_toggle_online">Online</string>
+    <string name="ai_online_signin_prompt">Masuk dengan Google terlebih dahulu untuk menggunakan mesin AI Online Gemini.</string>
+    <string name="ai_all_in_one_hint">Ketik perintah untuk membuat gambar baru atau mengedit foto…</string>
+    <string name="ai_offline_object_guidance_format">Menambahkan objek atau membuat \"%1$s\" memerlukan mode Online (Cloud Gemini) atau server Stable Diffusion lokal. Warna dan foto aslimu tetap aman tidak berubah.</string>
+    <string name="action_switch_online_retry">Beralih ke Online &amp; Jalankan</string>
+    <string name="ai_pending_prompt_after_signin">Setelah masuk, \"%1$s\" akan langsung dijalankan otomatis.</string>
 </resources>

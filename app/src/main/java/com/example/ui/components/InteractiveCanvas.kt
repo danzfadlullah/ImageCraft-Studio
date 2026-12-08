@@ -41,16 +41,10 @@ fun InteractiveCanvas(
     compareOriginalBitmap: Bitmap?,
     isComparing: Boolean,
     isMaskBrushActive: Boolean,
-    isAiTargetBrushActive: Boolean,
-    aiTargetMaskBitmap: Bitmap?,
-    targetMaskVersion: Int,
     maskBrushConfig: MaskBrushConfig,
     onBeginMaskStroke: () -> Unit,
     onPaintMaskStroke: (Float, Float) -> Unit,
     onEndMaskStroke: () -> Unit,
-    onBeginAiTargetStroke: () -> Unit,
-    onPaintAiTargetStroke: (Float, Float) -> Unit,
-    onEndAiTargetStroke: () -> Unit,
     onZoomChanged: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -61,7 +55,6 @@ fun InteractiveCanvas(
 
     val uiConfig = LocalStudioUiConfig.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val anyBrushActive = isMaskBrushActive || isAiTargetBrushActive
 
     val displayedBitmap = if (isComparing && compareOriginalBitmap != null) {
         compareOriginalBitmap
@@ -74,8 +67,8 @@ fun InteractiveCanvas(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .onSizeChanged { viewSize = it }
-            .pointerInput(isMaskBrushActive, isAiTargetBrushActive, displayedBitmap?.width, displayedBitmap?.height) {
-                if (anyBrushActive) {
+            .pointerInput(isMaskBrushActive, displayedBitmap?.width, displayedBitmap?.height) {
+                if (isMaskBrushActive) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val bmp = displayedBitmap ?: return@awaitEachGesture
@@ -88,12 +81,10 @@ fun InteractiveCanvas(
                                 val ny = (pos.y - rect.top) / rect.height
                                 if (nx in -0.05f..1.05f && ny in -0.05f..1.05f) {
                                     if (!strokeStarted) {
-                                        if (isAiTargetBrushActive) onBeginAiTargetStroke() else onBeginMaskStroke()
+                                        onBeginMaskStroke()
                                         strokeStarted = true
                                     }
-                                    val cx = nx.coerceIn(0f, 1f)
-                                    val cy = ny.coerceIn(0f, 1f)
-                                    if (isAiTargetBrushActive) onPaintAiTargetStroke(cx, cy) else onPaintMaskStroke(cx, cy)
+                                    onPaintMaskStroke(nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
                                 }
                             }
                         }
@@ -113,7 +104,7 @@ fun InteractiveCanvas(
 
                         brushPointer = null
                         if (strokeStarted) {
-                            if (isAiTargetBrushActive) onEndAiTargetStroke() else onEndMaskStroke()
+                            onEndMaskStroke()
                         }
                     }
                 } else {
@@ -134,8 +125,8 @@ fun InteractiveCanvas(
                     }
                 }
             }
-            .pointerInput(anyBrushActive) {
-                if (!anyBrushActive) {
+            .pointerInput(isMaskBrushActive) {
+                if (!isMaskBrushActive) {
                     detectTapGestures(
                         onDoubleTap = {
                             scale = 1f
@@ -147,10 +138,6 @@ fun InteractiveCanvas(
             },
         contentAlignment = Alignment.Center
     ) {
-        // targetMaskVersion ensures recomposition when strokes update the shared overlay bitmap
-        @Suppress("UNUSED_EXPRESSION")
-        targetMaskVersion
-
         Canvas(modifier = Modifier.fillMaxSize()) {
             val bmp = displayedBitmap ?: return@Canvas
             val rect = computeFitRect(
@@ -198,28 +185,14 @@ fun InteractiveCanvas(
                 )
             }
 
-            // AI Target Selection Mask Overlay
-            if (aiTargetMaskBitmap != null && !aiTargetMaskBitmap.isRecycled && !isComparing) {
-                drawImage(
-                    image = aiTargetMaskBitmap.asImageBitmap(),
-                    dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-                    dstSize = IntSize(rect.width.roundToInt().coerceAtLeast(1), rect.height.roundToInt().coerceAtLeast(1)),
-                    alpha = 0.72f
-                )
-            }
-
-            // Brush cursor preview during Mask or AI Target Painting
+            // Brush cursor preview during Layer Mask Painting
             val pointer = brushPointer
-            if (anyBrushActive && pointer != null) {
-                val radiusPx = if (isAiTargetBrushActive) {
-                    min(rect.width, rect.height) * 0.055f
+            if (isMaskBrushActive && pointer != null) {
+                val radiusPx = min(rect.width, rect.height) * maskBrushConfig.radiusNormalized
+                val cursorColor = if (maskBrushConfig.mode == BrushMode.HIDE) {
+                    uiConfig.accentGold
                 } else {
-                    min(rect.width, rect.height) * maskBrushConfig.radiusNormalized
-                }
-                val cursorColor = when {
-                    isAiTargetBrushActive -> uiConfig.accentGold
-                    maskBrushConfig.mode == BrushMode.HIDE -> uiConfig.accentGold
-                    else -> primaryColor
+                    primaryColor
                 }
                 drawCircle(
                     color = cursorColor.copy(alpha = 0.22f),

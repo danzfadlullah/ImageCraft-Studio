@@ -228,4 +228,16 @@
     <string name="chip_remove_bg">Quitar fondo limpiamente</string>
     <string name="chip_upscale_2x">Escalar foto 2x más nítida</string>
     <string name="chip_cinematic_curve">Aplicar curva cinematográfica</string>
+    <string name="chip_generate_image">Generar imagen de montañas al atardecer</string>
+    <string name="chip_enhance_photo">Mejorar y enfocar detalles de la foto</string>
+    <string name="ai_all_in_one_button">IA</string>
+    <string name="ai_all_in_one_title">IA Todo en Uno</string>
+    <string name="ai_all_in_one_subtitle">Genera imágenes, mejora detalles, escala, cambia el fondo o ajusta ropa solo con un prompt.</string>
+    <string name="ai_toggle_offline">Sin conexión</string>
+    <string name="ai_toggle_online">En línea</string>
+    <string name="ai_online_signin_prompt">Inicia sesión con Google para usar el motor Gemini en línea.</string>
+    <string name="ai_all_in_one_hint">Describe qué deseas generar o editar en tu foto…</string>
+    <string name="ai_offline_object_guidance_format">Añadir objetos o generar \"%1$s\" requiere el modo En línea (Cloud Gemini) o un servidor Stable Diffusion local. Los colores de tu foto no se han modificado.</string>
+    <string name="action_switch_online_retry">Cambiar a En línea y ejecutar</string>
+    <string name="ai_pending_prompt_after_signin">Al iniciar sesión, \"%1$s\" se ejecutará automáticamente.</string>
 </resources>

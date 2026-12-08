@@ -203,7 +203,7 @@ class LocalLlmRunner(private val context: Context) {
     private fun buildHeuristicRecipe(goal: String): AiStudioRecipe {
         val text = goal.lowercase()
         return when {
-            listOf("noir", "bw", "hitam", "monochrome", "dramatic", "чёрно", "黑白").any { it in text } ->
+            listOf("noir", "bw", "b&w", "hitam putih", "black and white", "monochrome", "monokrom", "чёрно", "黑白").any { it in text } ->
                 AiStudioRecipe(
                     summary = "High-contrast monochrome noir grade",
                     exposure = 0.05f,
@@ -240,7 +240,7 @@ class LocalLlmRunner(private val context: Context) {
                     filterPreset = "KODAK_WARM",
                     enhancedPrompt = "$goal, warm golden sunset light, atmospheric depth"
                 )
-            listOf("cinema", "movie", "teal", "film", "dramatis", "кино", "电影").any { it in text } ->
+            listOf("cinema", "movie", "teal", "film", "dramatis", "sinematik", "кино", "电影").any { it in text } ->
                 AiStudioRecipe(
                     summary = "Cinematic teal-orange color separation",
                     exposure = 0.04f,
@@ -270,17 +270,17 @@ class LocalLlmRunner(private val context: Context) {
     suspend fun planInSessionPrompt(
         prompt: String,
         activeModel: InstalledAiModel?,
-        hasLocalDiffusionServer: Boolean,
-        hasTargetMask: Boolean
+        hasLocalDiffusionServer: Boolean
     ): com.example.model.EditorAiPlan = withContext(Dispatchers.IO) {
-        val text = prompt.lowercase()
+        val trimmed = prompt.trim()
+        val text = trimmed.lowercase()
         val actions = mutableListOf<com.example.model.StudioAiAction>()
         val summaryParts = mutableListOf<String>()
 
         val wantsUpscale4x = listOf("4x", "4×", "ultra hd", "4k").any { it in text } &&
             listOf("upscale", "perbesar", "tajam", "hd", "resolusi", "super", "scale", "放大", "увелич").any { it in text }
         val wantsUpscale2x = !wantsUpscale4x &&
-            listOf("upscale", "2x", "2×", "perbesar", "resolusi", "hd", "super res", "放大", "увелич").any { it in text }
+            listOf("upscale", "2x", "2×", "perbesar", "resolusi", "super res", "放大", "увелич").any { it in text }
 
         if (wantsUpscale4x) {
             actions += com.example.model.StudioAiAction.Upscale(4)
@@ -290,23 +290,27 @@ class LocalLlmRunner(private val context: Context) {
             summaryParts += "Upscale 2×"
         }
 
-        val wantsBgRemove = listOf("hapus latar", "remove bg", "remove background", "cutout", "latar belakang", "background", "背景", "фон").any { it in text }
-        val wantsBgReplace = wantsBgRemove && listOf("ganti", "replace", "change", "jadi", "senja", "sunset", "studio", "neon", "pantai", "beach").any { it in text }
+        val wantsBgTopic = listOf("latar", "background", "bg", "背景", "фон").any { it in text }
+        val wantsBgRemove = wantsBgTopic &&
+            listOf("hapus", "remove", "hilang", "cutout", "transparan", "transparent", "bersih", "clean", "удали", "移除", "消").any { it in text }
+        val wantsBgReplace = wantsBgTopic &&
+            listOf("ganti", "replace", "change", "ubah", "jadi", "menjadi", "senja", "sunset", "studio", "neon", "pantai", "beach", "kota", "city", "hutan", "forest", "kantor", "office", "смени", "替换", "変").any { it in text }
+
         if (wantsBgReplace) {
-            actions += com.example.model.StudioAiAction.ReplaceBackground(prompt)
+            actions += com.example.model.StudioAiAction.ReplaceBackground(trimmed)
             summaryParts += "Replace Background"
         } else if (wantsBgRemove) {
             actions += com.example.model.StudioAiAction.RemoveBackground
             summaryParts += "Remove Background"
         }
 
-        val wantsClothes = listOf("baju", "pakaian", "shirt", "clothes", "suit", "jacket", "kemeja", "kerutan", "rapikan", "outfit", "jas", "dress", "gaun", "одежд", "衣服").any { it in text }
-        val wantsHair = listOf("rambut", "hair", "poni", "gaya rambut", "kilau rambut", "hairstyle", "tata rambut", "волос", "头发").any { it in text }
-        val wantsReplaceStyle = listOf("ubah gaya", "ganti model", "replace", "change to", "turn into", "wear", "pakai jas", "berubah").any { it in text }
+        val wantsClothes = listOf("baju", "pakaian", "shirt", "clothes", "suit", "jacket", "kemeja", "kerutan", "rapikan baju", "outfit", "jas", "dress", "gaun", "одежд", "衣服", "服").any { it in text }
+        val wantsHair = listOf("rambut", "hair", "poni", "gaya rambut", "kilau rambut", "hairstyle", "tata rambut", "волос", "头发", "髪").any { it in text }
+        val wantsReplaceStyle = listOf("ubah gaya", "ganti", "replace", "change to", "turn into", "wear", "pakai", "berubah", "tukar").any { it in text }
 
         if ((wantsClothes || wantsHair) && hasLocalDiffusionServer && wantsReplaceStyle) {
-            actions += com.example.model.StudioAiAction.InpaintWithLocalServer(prompt)
-            summaryParts += "Local Diffusion Inpaint"
+            actions += com.example.model.StudioAiAction.InpaintWithLocalServer(trimmed)
+            summaryParts += "Local Diffusion Edit"
         } else {
             if (wantsClothes) {
                 actions += com.example.model.StudioAiAction.RetouchClothes(smoothness = 0.76f)
@@ -318,26 +322,50 @@ class LocalLlmRunner(private val context: Context) {
             }
         }
 
-        val wantsDraw = listOf("gambar", "lukis", "tambah", "rim light", "rimlight", "bokeh", "glow", "neon", "cahaya", "sparkle", "kilau", "paint", "draw", "add", "efect", "efek").any { it in text } &&
-            !wantsBgReplace && !wantsClothes && !wantsHair
-        if (wantsDraw) {
-            if (hasLocalDiffusionServer && hasTargetMask) {
-                actions += com.example.model.StudioAiAction.InpaintWithLocalServer(prompt)
-                summaryParts += "Diffusion Inpaint"
-            } else {
-                actions += com.example.model.StudioAiAction.DrawOverlay(prompt)
-                summaryParts += "AI Paint Overlay"
-            }
+        val hasExplicitObjectOrImagePhrase = listOf(
+            "buat gambar", "buatkan gambar", "generate", "create image", "create art", "create a ",
+            "text to image", "txt2img", "draw ", "gambar ", "lukis", "ilustrasi", "illustrate",
+            "stable diffusion", "tambah ", "tambahkan", "tamahkan", "sisipkan", "masukkan",
+            "taruh ", "letakkan", "add ", "insert ", "put a ", "place a ",
+            "сгенерируй", "нарисуй", "добавь", "生成", "作成", "添加", "generar", "añadir", "agregar"
+        ).any { it in text } || text == "gambar"
+
+        val hasStandaloneScenePhrase = listOf(
+            "pemandangan", "landscape", "wallpaper", "dari nol", "from scratch", "tanpa foto"
+        ).any { it in text }
+
+        val wantsAutoEnhance = actions.isEmpty() && !hasExplicitObjectOrImagePhrase && listOf(
+            "sempurnakan", "enhance", "perbaiki foto", "auto fix", "jernihkan",
+            "improve", "hd", "remini", "tajamkan", "sharpen", "улучш", "增强", "補正", "mejorar"
+        ).any { it in text }
+        if (wantsAutoEnhance) {
+            actions += com.example.model.StudioAiAction.AutoEnhance
+            summaryParts += "1-Tap Enhance"
         }
 
-        val wantsGrading = listOf(
-            "kurva", "curve", "warna", "color", "film", "cinematic", "senja", "sunset", "hangat",
-            "warm", "noir", "hitam", "kontras", "contrast", "cerah", "bright", "gelap", "dark",
-            "filter", "matte", "tajam", "detail", "enhance", "sempurnakan"
-        ).any { it in text } || actions.isEmpty()
+        val wantsGlowOverlay = actions.isEmpty() && !hasExplicitObjectOrImagePhrase &&
+            listOf("rim light", "rimlight", "bokeh", "glow", "cahaya", "sparkle", "kilau").any { it in text }
+        if (wantsGlowOverlay) {
+            actions += com.example.model.StudioAiAction.DrawOverlay(trimmed)
+            summaryParts += "Light Overlay"
+        }
+
+        val hasExplicitColorKeywords = listOf(
+            "kurva", "curve", "warna", "color", "tone", "film", "cinematic", "sinematik",
+            "senja", "sunset", "hangat", "warm", "dingin", "cool", "noir", "monochrome",
+            "monokrom", "hitam putih", "black and white", "bw", "b&w", "kontras", "contrast",
+            "cerah", "bright", "gelap", "dark", "filter", "preset", "matte", "vintage",
+            "kodak", "fuji", "saturasi", "saturation", "vibrance", "eksposur", "exposure",
+            "shadow", "bayangan", "highlight", "sorotan", "temperatur", "temperature",
+            "bleach", "dramatis", "dramatic", "mood", "grading", "colorist", "nuansa",
+            "тепл", "контраст", "цвет", "фильтр", "曲线", "调色", "色调", "滤镜",
+            "对比度", "カラー", "カーブ", "フィルター", "彩度", "coloración", "contraste", "filtro", "curva"
+        ).any { it in text }
+
+        val wantsGrading = actions.isEmpty() && !hasExplicitObjectOrImagePhrase && hasExplicitColorKeywords
 
         if (wantsGrading) {
-            val out = generateStudioRecipe(prompt, activeModel)
+            val out = generateStudioRecipe(trimmed, activeModel)
             val recipe = out.recipe
             actions += com.example.model.StudioAiAction.AdjustTone(
                 summary = recipe.summary,
@@ -368,9 +396,24 @@ class LocalLlmRunner(private val context: Context) {
                 )
             }
             summaryParts += recipe.summary
+        } else if (actions.isEmpty()) {
+            // Object addition or image creation (including short subject prompts like "gambar kucing" or "kucing lucu"):
+            // Never silently alter photo colors or paint fake landscapes when offline without an SD server.
+            if (hasLocalDiffusionServer) {
+                if (hasStandaloneScenePhrase) {
+                    actions += com.example.model.StudioAiAction.GenerateWithLocalServer(trimmed)
+                    summaryParts += "SD Text-to-Image"
+                } else {
+                    actions += com.example.model.StudioAiAction.InpaintWithLocalServer(trimmed)
+                    summaryParts += "SD Object Edit"
+                }
+            } else {
+                actions += com.example.model.StudioAiAction.RequiresOnlineOrDiffusion(trimmed)
+                summaryParts += "Requires Online / SD Server"
+            }
         }
 
-        val label = activeModel?.displayName ?: "ImageCraft On-Device AI"
+        val label = activeModel?.displayName ?: "Offline · ImageCraft AI"
         com.example.model.EditorAiPlan(
             assistantReply = summaryParts.distinct().joinToString(" · "),
             actions = actions,

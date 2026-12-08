@@ -228,4 +228,16 @@
     <string name="chip_remove_bg">Чисто удалить фон</string>
     <string name="chip_upscale_2x">Увеличить фото 2x с резкостью</string>
     <string name="chip_cinematic_curve">Применить киношную S-кривую</string>
+    <string name="chip_generate_image">Сгенерировать закат в горах</string>
+    <string name="chip_enhance_photo">Улучшить и повысить чёткость фото</string>
+    <string name="ai_all_in_one_button">ИИ</string>
+    <string name="ai_all_in_one_title">ИИ «Всё в одном»</string>
+    <string name="ai_all_in_one_subtitle">Генерация, улучшение, апскейл, замена фона или правка одежды — одним промптом.</string>
+    <string name="ai_toggle_offline">Офлайн</string>
+    <string name="ai_toggle_online">Онлайн</string>
+    <string name="ai_online_signin_prompt">Войдите через Google, чтобы использовать облачный онлайн-движок Gemini.</string>
+    <string name="ai_all_in_one_hint">Опишите, что создать или изменить на фото…</string>
+    <string name="ai_offline_object_guidance_format">Добавление объектов или создание «%1$s» требует режима Онлайн (Cloud Gemini) либо локального сервера Stable Diffusion. Цвета и слои фото не изменены.</string>
+    <string name="action_switch_online_retry">Перейти в Онлайн и запустить</string>
+    <string name="ai_pending_prompt_after_signin">После входа запрос «%1$s» выполнится автоматически.</string>
 </resources>

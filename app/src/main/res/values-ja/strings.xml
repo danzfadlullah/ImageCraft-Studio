@@ -228,4 +228,16 @@
     <string name="chip_remove_bg">背景をきれいに切り抜く</string>
     <string name="chip_upscale_2x">写真を2倍に鮮明アップスケール</string>
     <string name="chip_cinematic_curve">シネマティックなS字カーブを適用</string>
+    <string name="chip_generate_image">夕焼けの山脈画像を生成する</string>
+    <string name="chip_enhance_photo">写真を高精細に補正する</string>
+    <string name="ai_all_in_one_button">AI</string>
+    <string name="ai_all_in_one_title">AI オールインワン</string>
+    <string name="ai_all_in_one_subtitle">画像生成・高画質補正・背景変更・服装調整までプロンプト1つで完結。</string>
+    <string name="ai_toggle_offline">オフライン</string>
+    <string name="ai_toggle_online">オンライン</string>
+    <string name="ai_online_signin_prompt">オンラインのクラウドGeminiを使うにはGoogleでログインしてください。</string>
+    <string name="ai_all_in_one_hint">生成したい画像や編集内容を入力してください…</string>
+    <string name="ai_offline_object_guidance_format">「%1$s」のオブジェクト追加や生成には、オンライン（Cloud Gemini）またはローカルの Stable Diffusion サーバーが必要です。写真の色味やレイヤーは変更されていません。</string>
+    <string name="action_switch_online_retry">オンラインに切り替えて実行</string>
+    <string name="ai_pending_prompt_after_signin">ログイン後、「%1$s」が自動的に実行されます。</string>
 </resources>

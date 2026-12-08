@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Download
@@ -72,19 +71,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.local.ExportFormat
 import com.example.data.local.PresetEntity
-import com.example.engine.image.ProceduralArtStyle
 import com.example.model.EditorToolMode
-import com.example.model.InstalledAiModel
 import com.example.ui.components.AdjustAndFiltersPanel
-import com.example.ui.components.AiCoPilotDrawerSheet
-import com.example.ui.components.AiStudioPanel
+import com.example.ui.components.AllInOneAiFab
+import com.example.ui.components.AllInOneAiPromptSheet
 import com.example.ui.components.CropTransformPanel
 import com.example.ui.components.CurvesPanel
-import com.example.ui.components.FloatingAiPromptBar
 import com.example.ui.components.InteractiveCanvas
 import com.example.ui.components.LayersPanel
 import com.example.ui.components.MaskBrushPanel
-import com.example.ui.components.UpscaleCompareDialog
 import com.example.ui.theme.LocalStudioUiConfig
 import com.example.ui.viewmodel.EditorUiState
 import com.example.ui.viewmodel.EditorViewModel
@@ -99,32 +94,38 @@ private data class DockTabItem(
 @Composable
 fun EditorWorkspaceScreen(
     uiState: EditorUiState,
-    activeAiModel: InstalledAiModel?,
     userPresets: List<PresetEntity>,
     viewModel: EditorViewModel,
-    onBack: () -> Unit,
-    onOpenModelHub: () -> Unit
+    onBack: () -> Unit
 ) {
     BackHandler { onBack() }
 
     val uiConfig = LocalStudioUiConfig.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showExportDialog by remember { mutableStateOf(false) }
-    var showChatDrawer by remember { mutableStateOf(false) }
+    var showAiSheet by remember { mutableStateOf(false) }
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var promptDraft by remember { mutableStateOf("") }
 
     val aiExecutionMode by viewModel.aiExecutionMode.collectAsStateWithLifecycle()
     val googleSession by viewModel.googleSession.collectAsStateWithLifecycle()
-    val deviceProfile by viewModel.deviceProfile.collectAsStateWithLifecycle()
 
-    val removingBgLabel = stringResource(R.string.status_removing_bg)
-    val enhancingLabel = stringResource(R.string.status_enhancing)
-    val generatingArtLabel = stringResource(R.string.status_generating_art)
-    val coloristLabel = stringResource(R.string.status_ai_colorist)
     val promptRunningLabel = stringResource(R.string.status_ai_prompt_running)
+    val offlineGuidanceFormat = stringResource(R.string.ai_offline_object_guidance_format)
     val exportOkLabel = stringResource(R.string.export_success)
     val exportFailLabel = stringResource(R.string.export_failed)
+
+    LaunchedEffect(uiState.pendingOnlineRetryPrompt) {
+        if (uiState.pendingOnlineRetryPrompt != null) {
+            showAiSheet = true
+        }
+    }
+
+    LaunchedEffect(uiState.isProcessingAi) {
+        if (uiState.isProcessingAi) {
+            showAiSheet = false
+        }
+    }
 
     LaunchedEffect(uiState.snackbarMessage, uiState.errorMessage) {
         val msg = uiState.errorMessage ?: uiState.snackbarMessage
@@ -139,13 +140,12 @@ fun EditorWorkspaceScreen(
             DockTabItem(EditorToolMode.LAYERS, R.string.tool_layers, Icons.Default.Layers),
             DockTabItem(EditorToolMode.CURVES, R.string.tool_curves, Icons.Default.ShowChart),
             DockTabItem(EditorToolMode.ADJUST, R.string.tool_adjust, Icons.Default.Tune),
-            DockTabItem(EditorToolMode.AI_STUDIO, R.string.tool_ai_studio, Icons.Default.AutoAwesome),
             DockTabItem(EditorToolMode.CROP_TRANSFORM, R.string.tool_crop, Icons.Default.Crop)
         )
     }
 
     val selectedDockTab = when (uiState.activeTool) {
-        EditorToolMode.MASK_BRUSH, EditorToolMode.AI_TARGET_BRUSH -> EditorToolMode.LAYERS
+        EditorToolMode.MASK_BRUSH -> EditorToolMode.LAYERS
         EditorToolMode.FILTERS -> EditorToolMode.ADJUST
         else -> uiState.activeTool
     }
@@ -177,7 +177,7 @@ fun EditorWorkspaceScreen(
                     IconButton(
                         onClick = { viewModel.undo() },
                         enabled = uiState.canUndo,
-                        modifier = Modifier.size(44.dp).testTag("undo_button")
+                        modifier = Modifier.size(48.dp).testTag("undo_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Undo,
@@ -188,7 +188,7 @@ fun EditorWorkspaceScreen(
                     IconButton(
                         onClick = { viewModel.redo() },
                         enabled = uiState.canRedo,
-                        modifier = Modifier.size(44.dp).testTag("redo_button")
+                        modifier = Modifier.size(48.dp).testTag("redo_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Redo,
@@ -216,7 +216,7 @@ fun EditorWorkspaceScreen(
 
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onPress = {
@@ -238,7 +238,7 @@ fun EditorWorkspaceScreen(
 
                     Button(
                         onClick = { showExportDialog = true },
-                        modifier = Modifier.height(40.dp).testTag("export_button"),
+                        modifier = Modifier.height(42.dp).testTag("export_button"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -277,39 +277,18 @@ fun EditorWorkspaceScreen(
                             compareOriginalBitmap = uiState.compareOriginalBitmap,
                             isComparing = uiState.isComparing,
                             isMaskBrushActive = uiState.activeTool == EditorToolMode.MASK_BRUSH,
-                            isAiTargetBrushActive = uiState.activeTool == EditorToolMode.AI_TARGET_BRUSH,
-                            aiTargetMaskBitmap = uiState.targetMaskOverlayBitmap,
-                            targetMaskVersion = uiState.targetMaskVersion,
                             maskBrushConfig = uiState.maskBrush,
                             onBeginMaskStroke = { viewModel.beginMaskStroke() },
                             onPaintMaskStroke = { x, y -> viewModel.paintMaskStroke(x, y) },
                             onEndMaskStroke = { viewModel.endMaskStroke() },
-                            onBeginAiTargetStroke = { viewModel.beginAiTargetStroke() },
-                            onPaintAiTargetStroke = { x, y -> viewModel.paintAiTargetStroke(x, y) },
-                            onEndAiTargetStroke = { viewModel.endAiTargetStroke() },
                             onZoomChanged = { zoomScale = it }
                         )
 
-                        FloatingAiPromptBar(
-                            promptText = promptDraft,
-                            onPromptChange = { promptDraft = it },
-                            aiExecutionMode = aiExecutionMode,
-                            googleSession = googleSession,
-                            deviceProfile = deviceProfile,
-                            isAiTargetBrushActive = uiState.activeTool == EditorToolMode.AI_TARGET_BRUSH,
-                            hasTargetMask = uiState.hasTargetMask,
-                            chatCount = uiState.chatMessages.size,
-                            onSelectMode = { viewModel.setAiExecutionMode(it) },
-                            onSignInGoogle = { act -> viewModel.signInWithGoogle(act) },
-                            onToggleTargetBrush = { viewModel.toggleAiTargetBrush() },
-                            onClearTargetMask = { viewModel.clearAiTargetMask() },
-                            onSendPrompt = {
-                                val text = promptDraft
-                                promptDraft = ""
-                                viewModel.submitInSessionPrompt(text, promptRunningLabel)
-                            },
-                            onOpenChatDrawer = { showChatDrawer = true },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                        AllInOneAiFab(
+                            onClick = { showAiSheet = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(16.dp)
                         )
                     }
                     Surface(
@@ -318,14 +297,8 @@ fun EditorWorkspaceScreen(
                     ) {
                         ToolDockContent(
                             uiState = uiState,
-                            activeAiModel = activeAiModel,
                             userPresets = userPresets,
-                            viewModel = viewModel,
-                            removingBgLabel = removingBgLabel,
-                            enhancingLabel = enhancingLabel,
-                            generatingArtLabel = generatingArtLabel,
-                            coloristLabel = coloristLabel,
-                            onOpenModelHub = onOpenModelHub
+                            viewModel = viewModel
                         )
                     }
                     NavigationRail(
@@ -351,16 +324,10 @@ fun EditorWorkspaceScreen(
                             compareOriginalBitmap = uiState.compareOriginalBitmap,
                             isComparing = uiState.isComparing,
                             isMaskBrushActive = uiState.activeTool == EditorToolMode.MASK_BRUSH,
-                            isAiTargetBrushActive = uiState.activeTool == EditorToolMode.AI_TARGET_BRUSH,
-                            aiTargetMaskBitmap = uiState.targetMaskOverlayBitmap,
-                            targetMaskVersion = uiState.targetMaskVersion,
                             maskBrushConfig = uiState.maskBrush,
                             onBeginMaskStroke = { viewModel.beginMaskStroke() },
                             onPaintMaskStroke = { x, y -> viewModel.paintMaskStroke(x, y) },
                             onEndMaskStroke = { viewModel.endMaskStroke() },
-                            onBeginAiTargetStroke = { viewModel.beginAiTargetStroke() },
-                            onPaintAiTargetStroke = { x, y -> viewModel.paintAiTargetStroke(x, y) },
-                            onEndAiTargetStroke = { viewModel.endAiTargetStroke() },
                             onZoomChanged = { zoomScale = it }
                         )
 
@@ -381,26 +348,11 @@ fun EditorWorkspaceScreen(
                             }
                         }
 
-                        FloatingAiPromptBar(
-                            promptText = promptDraft,
-                            onPromptChange = { promptDraft = it },
-                            aiExecutionMode = aiExecutionMode,
-                            googleSession = googleSession,
-                            deviceProfile = deviceProfile,
-                            isAiTargetBrushActive = uiState.activeTool == EditorToolMode.AI_TARGET_BRUSH,
-                            hasTargetMask = uiState.hasTargetMask,
-                            chatCount = uiState.chatMessages.size,
-                            onSelectMode = { viewModel.setAiExecutionMode(it) },
-                            onSignInGoogle = { act -> viewModel.signInWithGoogle(act) },
-                            onToggleTargetBrush = { viewModel.toggleAiTargetBrush() },
-                            onClearTargetMask = { viewModel.clearAiTargetMask() },
-                            onSendPrompt = {
-                                val text = promptDraft
-                                promptDraft = ""
-                                viewModel.submitInSessionPrompt(text, promptRunningLabel)
-                            },
-                            onOpenChatDrawer = { showChatDrawer = true },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                        AllInOneAiFab(
+                            onClick = { showAiSheet = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(14.dp)
                         )
                     }
 
@@ -412,14 +364,8 @@ fun EditorWorkspaceScreen(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             ToolDockContent(
                                 uiState = uiState,
-                                activeAiModel = activeAiModel,
                                 userPresets = userPresets,
-                                viewModel = viewModel,
-                                removingBgLabel = removingBgLabel,
-                                enhancingLabel = enhancingLabel,
-                                generatingArtLabel = generatingArtLabel,
-                                coloristLabel = coloristLabel,
-                                onOpenModelHub = onOpenModelHub
+                                viewModel = viewModel
                             )
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.background,
@@ -492,30 +438,41 @@ fun EditorWorkspaceScreen(
         }
     }
 
-    if (showChatDrawer) {
-        AiCoPilotDrawerSheet(
+    if (showAiSheet) {
+        AllInOneAiPromptSheet(
             messages = uiState.chatMessages,
             promptText = promptDraft,
             onPromptChange = { promptDraft = it },
-            aiExecutionMode = aiExecutionMode,
+            isOnlineMode = aiExecutionMode.isOnline,
+            pendingOnlineRetryPrompt = uiState.pendingOnlineRetryPrompt,
             googleSession = googleSession,
-            onSelectMode = { viewModel.setAiExecutionMode(it) },
-            onSignInGoogle = { act -> viewModel.signInWithGoogle(act) },
+            onToggleOnline = { online -> viewModel.setOnlineAiEnabled(online) },
+            onSignInGoogle = { act ->
+                viewModel.signInWithGoogle(
+                    activity = act,
+                    switchToCloudAfter = true,
+                    processingStatusLabel = promptRunningLabel,
+                    offlineRequiresOnlineFormat = offlineGuidanceFormat
+                )
+            },
+            onSwitchToOnlineAndRetry = {
+                viewModel.switchToOnlineAndRetryPendingPrompt(
+                    processingStatusLabel = promptRunningLabel,
+                    offlineRequiresOnlineFormat = offlineGuidanceFormat
+                )
+            },
+            onDismissOnlineGuidance = { viewModel.dismissPendingOnlineRetry() },
             onSendPrompt = { txt ->
                 promptDraft = ""
-                viewModel.submitInSessionPrompt(txt, promptRunningLabel)
+                showAiSheet = false
+                viewModel.submitAllInOnePrompt(
+                    prompt = txt,
+                    processingStatusLabel = promptRunningLabel,
+                    offlineRequiresOnlineFormat = offlineGuidanceFormat
+                )
             },
-            onUndoLast = { viewModel.undoLastAiChatAction() },
-            onDismiss = { showChatDrawer = false }
-        )
-    }
-
-    uiState.upscalePreview?.let { upscaleState ->
-        UpscaleCompareDialog(
-            state = upscaleState,
-            onSelectFactor = { f -> viewModel.generateUpscalePreview(f) },
-            onApply = { viewModel.applyUpscalePreview() },
-            onDismiss = { viewModel.dismissUpscaleModal() }
+            onUndoLast = { viewModel.undoLastAiAction() },
+            onDismiss = { showAiSheet = false }
         )
     }
 
@@ -568,14 +525,8 @@ fun EditorWorkspaceScreen(
 @Composable
 private fun ToolDockContent(
     uiState: EditorUiState,
-    activeAiModel: InstalledAiModel?,
     userPresets: List<PresetEntity>,
-    viewModel: EditorViewModel,
-    removingBgLabel: String,
-    enhancingLabel: String,
-    generatingArtLabel: String,
-    coloristLabel: String,
-    onOpenModelHub: () -> Unit
+    viewModel: EditorViewModel
 ) {
     val doc = uiState.document ?: return
     val activeLayer = doc.layers.find { it.id == doc.activeLayerId }
@@ -583,7 +534,7 @@ private fun ToolDockContent(
 
     AnimatedContent(targetState = uiState.activeTool, label = "tool_dock") { tool ->
         when (tool) {
-            EditorToolMode.LAYERS, EditorToolMode.AI_TARGET_BRUSH -> LayersPanel(
+            EditorToolMode.LAYERS -> LayersPanel(
                 document = doc,
                 onSelectLayer = { viewModel.selectLayer(it) },
                 onToggleVisibility = { viewModel.toggleLayerVisibility(it) },
@@ -638,19 +589,6 @@ private fun ToolDockContent(
                 onResetTone = { viewModel.resetToneAdjustments() },
                 onSavePreset = { viewModel.saveCustomPreset(it) },
                 onApplyUserPreset = { viewModel.applySavedPreset(it) }
-            )
-            EditorToolMode.AI_STUDIO -> AiStudioPanel(
-                activeAiModel = activeAiModel,
-                onAutoRemoveBackground = { viewModel.runOfflineBackgroundRemoval(removingBgLabel) },
-                onOneTapEnhance = { viewModel.runOneTapDetailEnhance(enhancingLabel) },
-                onOpenUpscaler = { viewModel.openUpscaleModal(2) },
-                onGenerateLayerFromPrompt = { prompt, style ->
-                    viewModel.generateLayerFromPrompt(prompt, style, generatingArtLabel)
-                },
-                onApplyAiGradingGoal = { goal ->
-                    viewModel.applyAiGradingGoal(goal, coloristLabel)
-                },
-                onOpenModelHub = onOpenModelHub
             )
             EditorToolMode.CROP_TRANSFORM -> CropTransformPanel(
                 selectedRatio = doc.cropRatio,

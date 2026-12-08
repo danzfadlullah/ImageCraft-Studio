@@ -74,14 +74,17 @@ class CloudGeminiClient {
                 "actionType" to Schema.enumeration(
                     values = listOf(
                         "PARAMETRIC_GRADE",
+                        "AUTO_ENHANCE",
                         "REMOVE_BG",
+                        "REPLACE_BG",
                         "IMAGE_EDIT_PIXEL",
+                        "GENERATE_NEW_IMAGE",
                         "UPSCALE_2X",
                         "UPSCALE_4X"
                     ),
-                    description = "Use IMAGE_EDIT_PIXEL for retouching clothes, styling hair, changing outfits, replacing background with a scene, or drawing/removing objects"
+                    description = "Choose GENERATE_NEW_IMAGE to create a brand new standalone image layer from text prompt, REPLACE_BG to swap background scene, IMAGE_EDIT_PIXEL to edit clothes/hair/objects on the photo, REMOVE_BG for transparent cutout, AUTO_ENHANCE for quality enhancement, UPSCALE_2X/4X for super resolution, or PARAMETRIC_GRADE for color/curves/filter"
                 ),
-                "editInstruction" to Schema.string(description = "Detailed visual instruction for pixel editing if actionType is IMAGE_EDIT_PIXEL"),
+                "editInstruction" to Schema.string(description = "Detailed visual instruction for IMAGE_EDIT_PIXEL, REPLACE_BG, or GENERATE_NEW_IMAGE"),
                 "exposure" to Schema.double(description = "Range -1.0 to 1.0"),
                 "contrast" to Schema.double(description = "Range -0.8 to 0.8"),
                 "highlights" to Schema.double(description = "Range -0.8 to 0.8"),
@@ -138,26 +141,25 @@ class CloudGeminiClient {
     suspend fun planEditorPrompt(
         prompt: String,
         canvasBitmap: Bitmap?,
-        hasTargetMask: Boolean,
         path: CloudGeminiPath,
         personalApiKey: String
     ): Result<EditorAiPlan> = withContext(Dispatchers.IO) {
         val scaledInput = canvasBitmap?.let { scaleForCloudPayload(it, maxDim = 1024) }
         try {
-            val maskNote = if (hasTargetMask) {
-                "The user brushed a specific region of interest (Amber Gold highlight mask) to target this edit."
-            } else {
-                "No manual mask brush was painted; infer target subject/clothes/hair/scene from the prompt."
-            }
+            val hasCanvasContext = scaledInput != null
             val systemContext = """
-                You are an AI Photo Editor inside ImageCraft Studio.
-                Analyze the photo and user request: "$prompt".
-                $maskNote
-                Choose IMAGE_EDIT_PIXEL whenever the user wants to tidy/iron clothes, change or style hair, replace background with a new scene, draw/add objects, or retouch people/objects.
-                Choose PARAMETRIC_GRADE for lighting, exposure, mood, filter, or color-curve changes.
-                Choose REMOVE_BG if user only wants transparent background removal.
-                Choose UPSCALE_2X or UPSCALE_4X if user asks to upscale or increase resolution.
-                Reply in the same language as the user prompt inside assistantReply.
+                You are an All-in-One AI Photo Editor & Generator inside ImageCraft Studio.
+                Analyze the current canvas photo (attached: $hasCanvasContext) and the user prompt: "$prompt".
+                Target regions (clothes, hair, face, background, or object placement) must be inferred automatically from the prompt — there is no manual mask brush.
+                Rules for actionType:
+                - IMAGE_EDIT_PIXEL: user asks to add/insert/composite an object or subject into the existing photo (including short noun or Indonesian subject prompts while a photo is open, e.g. "gambar kucing", "kucing lucu", "tambahkan topi", "sunglasses"), OR asks to change/tidy clothes, style/change hair, remove objects, or perform targeted pixel retouching. Always prefer IMAGE_EDIT_PIXEL over PARAMETRIC_GRADE when an object/animal/item is named while a photo is attached. For adding objects, write editInstruction as a clear natural compositing command (e.g. "Add a photorealistic cute cat naturally into the existing scene, matching lighting, shadows, and perspective without altering unrelated parts of the photo.").
+                - GENERATE_NEW_IMAGE: ONLY when no photo is attached OR the user explicitly asks to create a brand new standalone artwork/scene from scratch replacing the subject.
+                - REPLACE_BG: user wants to replace the current photo's background with a new setting/scene.
+                - REMOVE_BG: user only asks for transparent background removal / cutout.
+                - AUTO_ENHANCE: user asks to enhance, sharpen, clear up, or improve overall photo clarity/quality.
+                - UPSCALE_2X or UPSCALE_4X: user asks to upscale or increase resolution (2x or 4x).
+                - PARAMETRIC_GRADE: ONLY when the user specifically asks for color, lighting, exposure, mood, filter presets, or tone curve adjustments. Never choose PARAMETRIC_GRADE for object/animal/item prompts.
+                Always write assistantReply concisely in the same language as the user prompt.
             """.trimIndent()
 
             val jsonRaw = if (path == CloudGeminiPath.PERSONAL_API_KEY && personalApiKey.isNotBlank()) {
@@ -187,11 +189,10 @@ class CloudGeminiClient {
             val plan = parseJsonPlan(
                 raw = jsonRaw,
                 originalPrompt = prompt,
-                hasTargetMask = hasTargetMask,
                 engineLabel = if (path == CloudGeminiPath.PERSONAL_API_KEY) {
-                    "Gemini Cloud · Personal Key"
+                    "Online · Gemini (API Key)"
                 } else {
-                    "Gemini Cloud · Firebase AI"
+                    "Online · Gemini Cloud"
                 }
             )
             Result.success(plan)
@@ -213,34 +214,27 @@ class CloudGeminiClient {
     suspend fun editOrGenerateImage(
         prompt: String,
         sourceBitmap: Bitmap?,
-        targetMaskBitmap: Bitmap?,
         path: CloudGeminiPath,
         personalApiKey: String
     ): Result<Bitmap> = withContext(Dispatchers.IO) {
         val scaledSource = sourceBitmap?.let { scaleForCloudPayload(it, maxDim = 1280) }
-        val scaledMask = targetMaskBitmap?.let { scaleForCloudPayload(it, maxDim = 1280) }
         try {
-            val fullInstruction = buildString {
-                append(prompt.trim())
-                if (scaledSource != null && scaledMask != null) {
-                    append(". Focus the edit ONLY inside the highlighted white region shown in the second reference mask image, keeping everything outside untouched and photorealistic.")
-                } else if (scaledSource != null) {
-                    append(". Preserve original facial identity, composition, and natural lighting seamlessly.")
-                }
+            val fullInstruction = if (scaledSource != null) {
+                "${prompt.trim()}. If adding or placing a new object or subject (such as an animal, accessory, or item), composite and blend it naturally into this existing photo with matching lighting, realistic shadows, and perspective. If modifying clothes, hair, or background, infer the target automatically from the prompt while preserving original identity and photorealistic detail."
+            } else {
+                "${prompt.trim()}. Create a cohesive, high-detail, clean composition."
             }
 
             val outBitmap = if (path == CloudGeminiPath.PERSONAL_API_KEY && personalApiKey.isNotBlank()) {
                 callPersonalRestImageEdit(
                     apiKey = personalApiKey,
                     instruction = fullInstruction,
-                    source = scaledSource,
-                    mask = scaledMask
+                    source = scaledSource
                 )
             } else {
                 withTimeout(IMAGE_TIMEOUT_MS) {
                     val promptContent = content {
                         if (scaledSource != null) image(scaledSource)
-                        if (scaledMask != null) image(scaledMask)
                         text(fullInstruction)
                     }
                     val response = firebaseImageEditModel.generateContent(promptContent)
@@ -257,19 +251,16 @@ class CloudGeminiClient {
                 Result.failure(IllegalStateException("Gemini image model returned no image."))
             }
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Cloud Gemini image edit timed out", e)
-            Result.failure(IllegalStateException("Gemini image generation timed out after 60s."))
+            Log.e(TAG, "Cloud Gemini image task timed out", e)
+            Result.failure(IllegalStateException("Gemini image processing timed out after 60s."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Cloud Gemini image edit failed", e)
+            Log.e(TAG, "Cloud Gemini image task failed", e)
             Result.failure(e)
         } finally {
             if (scaledSource != null && scaledSource !== sourceBitmap && !scaledSource.isRecycled) {
                 scaledSource.recycle()
-            }
-            if (scaledMask != null && scaledMask !== targetMaskBitmap && !scaledMask.isRecycled) {
-                scaledMask.recycle()
             }
         }
     }
@@ -311,7 +302,7 @@ class CloudGeminiClient {
             put(JSONObject().apply {
                 put(
                     "text",
-                    "$instruction\nRespond ONLY with raw JSON keys: assistantReply, actionType (PARAMETRIC_GRADE|REMOVE_BG|IMAGE_EDIT_PIXEL|UPSCALE_2X|UPSCALE_4X), editInstruction, exposure, contrast, highlights, shadows, saturation, vibrance, temperature, sharpness, filterPreset, curveStyle."
+                    "$instruction\nRespond ONLY with raw JSON keys: assistantReply, actionType (PARAMETRIC_GRADE|AUTO_ENHANCE|REMOVE_BG|REPLACE_BG|IMAGE_EDIT_PIXEL|GENERATE_NEW_IMAGE|UPSCALE_2X|UPSCALE_4X), editInstruction, exposure, contrast, highlights, shadows, saturation, vibrance, temperature, sharpness, filterPreset, curveStyle."
                 )
             })
         }
@@ -375,12 +366,10 @@ class CloudGeminiClient {
     private suspend fun callPersonalRestImageEdit(
         apiKey: String,
         instruction: String,
-        source: Bitmap?,
-        mask: Bitmap?
+        source: Bitmap?
     ): Bitmap? {
         val parts = JSONArray().apply {
             if (source != null) put(bitmapToInlinePart(source))
-            if (mask != null) put(bitmapToInlinePart(mask))
             put(JSONObject().apply { put("text", instruction) })
         }
         val body = JSONObject().apply {
@@ -425,25 +414,24 @@ class CloudGeminiClient {
     private fun parseJsonPlan(
         raw: String,
         originalPrompt: String,
-        hasTargetMask: Boolean,
         engineLabel: String
     ): EditorAiPlan {
         val obj = JSONObject(raw)
         val reply = obj.optString("assistantReply").ifBlank { originalPrompt }
         val actionType = obj.optString("actionType", "PARAMETRIC_GRADE")
+        val editText = obj.optString("editInstruction").ifBlank { originalPrompt }
         val actions = mutableListOf<StudioAiAction>()
 
         when (actionType) {
             "REMOVE_BG" -> actions += StudioAiAction.RemoveBackground
+            "REPLACE_BG" -> actions += StudioAiAction.CloudGeminiImageEdit(
+                prompt = "Replace only the background of this photo with: $editText. Keep the main subject naturally lit and untouched."
+            )
+            "AUTO_ENHANCE" -> actions += StudioAiAction.AutoEnhance
             "UPSCALE_2X" -> actions += StudioAiAction.Upscale(2)
             "UPSCALE_4X" -> actions += StudioAiAction.Upscale(4)
-            "IMAGE_EDIT_PIXEL" -> {
-                val editText = obj.optString("editInstruction").ifBlank { originalPrompt }
-                actions += StudioAiAction.CloudGeminiImageEdit(
-                    prompt = editText,
-                    targetAreaOnly = hasTargetMask
-                )
-            }
+            "GENERATE_NEW_IMAGE" -> actions += StudioAiAction.GenerateNewImage(editText)
+            "IMAGE_EDIT_PIXEL" -> actions += StudioAiAction.CloudGeminiImageEdit(editText)
             else -> {
                 val filter = runCatching {
                     FilterPreset.valueOf(obj.optString("filterPreset", "NONE"))

@@ -1,6 +1,5 @@
 package com.example.model
 
-import android.graphics.Bitmap
 import com.squareup.moshi.JsonClass
 
 enum class DeviceTier {
@@ -39,8 +38,10 @@ enum class ThemeBrightnessMode {
 enum class AiExecutionMode {
     ON_DEVICE,
     CLOUD_FIREBASE_AI,
-    CLOUD_PERSONAL_GEMINI_KEY,
-    LOCAL_DIFFUSION_SERVER
+    CLOUD_PERSONAL_GEMINI_KEY;
+
+    val isOnline: Boolean
+        get() = this == CLOUD_FIREBASE_AI || this == CLOUD_PERSONAL_GEMINI_KEY
 }
 
 enum class CloudGeminiPath {
@@ -171,11 +172,14 @@ sealed interface StudioAiAction {
     data class ReplaceBackground(val prompt: String) : StudioAiAction
     data class RetouchClothes(val smoothness: Float = 0.72f) : StudioAiAction
     data class StyleHair(val clarity: Float = 0.55f, val gloss: Float = 0.45f) : StudioAiAction
+    data object AutoEnhance : StudioAiAction
     data class DrawOverlay(val prompt: String) : StudioAiAction
     data class InpaintWithLocalServer(val prompt: String) : StudioAiAction
-    data class CloudGeminiImageEdit(val prompt: String, val targetAreaOnly: Boolean) : StudioAiAction
+    data class GenerateWithLocalServer(val prompt: String) : StudioAiAction
+    data class CloudGeminiImageEdit(val prompt: String) : StudioAiAction
+    data class GenerateNewImage(val prompt: String) : StudioAiAction
+    data class RequiresOnlineOrDiffusion(val prompt: String) : StudioAiAction
     data class Upscale(val factor: Int) : StudioAiAction
-    data class GenerateLayer(val prompt: String) : StudioAiAction
 }
 
 data class EditorAiPlan(
@@ -193,17 +197,4 @@ data class EditorChatMessage(
     val canUndoAction: Boolean = false,
     val isError: Boolean = false,
     val timestampMillis: Long = System.currentTimeMillis()
-)
-
-data class UpscalePreviewState(
-    val factor: Int = 2,
-    val isProcessing: Boolean = false,
-    val originalBitmap: Bitmap? = null,
-    val upscaledBitmap: Bitmap? = null,
-    val origWidth: Int = 0,
-    val origHeight: Int = 0,
-    val newWidth: Int = 0,
-    val newHeight: Int = 0,
-    val engineLabel: String = "",
-    val errorMessage: String? = null
 )

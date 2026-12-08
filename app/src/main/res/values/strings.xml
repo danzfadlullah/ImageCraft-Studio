@@ -244,4 +244,16 @@
     <string name="chip_remove_bg">Remove background cleanly</string>
     <string name="chip_upscale_2x">Upscale photo 2x sharp</string>
     <string name="chip_cinematic_curve">Apply moody cinematic S-curve</string>
+    <string name="chip_generate_image">Generate a sunset mountain image</string>
+    <string name="chip_enhance_photo">Enhance &amp; sharpen photo details</string>
+    <string name="ai_all_in_one_button">AI</string>
+    <string name="ai_all_in_one_title">AI All-in-One</string>
+    <string name="ai_all_in_one_subtitle">Generate, enhance, upscale, swap background, or tidy clothes — just from your prompt.</string>
+    <string name="ai_toggle_offline">Offline</string>
+    <string name="ai_toggle_online">Online</string>
+    <string name="ai_online_signin_prompt">Sign in with Google to use Online Cloud Gemini AI.</string>
+    <string name="ai_all_in_one_hint">Describe what to generate or edit on your photo…</string>
+    <string name="ai_offline_object_guidance_format">Adding objects or generating \"%1$s\" requires Online (Cloud Gemini) or a local Stable Diffusion server. Your photo colors and layers were left untouched.</string>
+    <string name="action_switch_online_retry">Switch to Online &amp; Run</string>
+    <string name="ai_pending_prompt_after_signin">After signing in, \"%1$s\" will run automatically.</string>
 </resources>

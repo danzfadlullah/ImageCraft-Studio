@@ -192,7 +192,6 @@ class MainActivity : AppCompatActivity() {
                                 val projectId = entry.arguments?.getString("projectId").orEmpty()
                                 val editorVm: EditorViewModel = viewModel(factory = factory)
                                 val uiState by editorVm.uiState.collectAsStateWithLifecycle()
-                                val editorActiveModel by editorVm.activeAiModel.collectAsStateWithLifecycle()
                                 val presets by editorVm.userPresets.collectAsStateWithLifecycle()
 
                                 LaunchedEffect(projectId) {
@@ -203,11 +202,9 @@ class MainActivity : AppCompatActivity() {
 
                                 EditorWorkspaceScreen(
                                     uiState = uiState,
-                                    activeAiModel = editorActiveModel,
                                     userPresets = presets,
                                     viewModel = editorVm,
-                                    onBack = { navController.popBackStack() },
-                                    onOpenModelHub = { navController.navigate(ROUTE_MODELS) }
+                                    onBack = { navController.popBackStack() }
                                 )
                             }
                         }

@@ -228,4 +228,16 @@
     <string name="chip_remove_bg">干净去除背景</string>
     <string name="chip_upscale_2x">2x 锐利超分放大照片</string>
     <string name="chip_cinematic_curve">应用暗调电影 S 型曲线</string>
+    <string name="chip_generate_image">生成日落山景图片</string>
+    <string name="chip_enhance_photo">增强并锐化照片细节</string>
+    <string name="ai_all_in_one_button">AI</string>
+    <string name="ai_all_in_one_title">AI 全能助手</string>
+    <string name="ai_all_in_one_subtitle">仅通过提示词即可生成图像、画质增强、超分、换背景或整理服饰。</string>
+    <string name="ai_toggle_offline">离线</string>
+    <string name="ai_toggle_online">在线</string>
+    <string name="ai_online_signin_prompt">请先使用 Google 登录以启用在线云端 Gemini AI。</string>
+    <string name="ai_all_in_one_hint">输入想生成的画面或想修图的指令…</string>
+    <string name="ai_offline_object_guidance_format">添加物体或生成“%1$s”需要在线模式（Cloud Gemini）或本地 Stable Diffusion 服务器。您的照片色彩与图层未被更改。</string>
+    <string name="action_switch_online_retry">切换至在线并运行</string>
+    <string name="ai_pending_prompt_after_signin">登录后将自动运行“%1$s”。</string>
 </resources>

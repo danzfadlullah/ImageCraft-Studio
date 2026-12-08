@@ -53,7 +53,7 @@ import com.example.model.ModelFormat
 import com.example.model.ProjectDocumentState
 import com.example.model.StudioAiAction
 import com.example.model.ToneAdjustments
-import com.example.model.UpscalePreviewState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,11 +81,8 @@ data class EditorUiState(
     val activeTool: EditorToolMode = EditorToolMode.LAYERS,
     val activeCurveChannel: CurveChannel = CurveChannel.MASTER,
     val maskBrush: MaskBrushConfig = MaskBrushConfig(),
-    val targetMaskOverlayBitmap: Bitmap? = null,
-    val hasTargetMask: Boolean = false,
-    val targetMaskVersion: Int = 0,
     val chatMessages: List<EditorChatMessage> = emptyList(),
-    val upscalePreview: UpscalePreviewState? = null,
+    val pendingOnlineRetryPrompt: String? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val snackbarMessage: String? = null,
@@ -130,7 +127,6 @@ class EditorViewModel(
     private val redoStack = ArrayDeque<EditorSnapshot>()
     private val maskHistory = mutableMapOf<Long, Map<String, Bitmap>>()
     private var maskVersionCounter = 1L
-    private var aiTargetMaskBitmap: Bitmap? = null
     private var renderJob: Job? = null
     private var loadedProjectId: String? = null
 
@@ -142,15 +138,10 @@ class EditorViewModel(
                 it.copy(
                     isLoading = true,
                     errorMessage = null,
-                    chatMessages = emptyList(),
-                    upscalePreview = null,
-                    hasTargetMask = false,
-                    targetMaskOverlayBitmap = null
+                    chatMessages = emptyList()
                 )
             }
             clearBitmaps()
-            aiTargetMaskBitmap?.recycle()
-            aiTargetMaskBitmap = null
             undoStack.clear()
             redoStack.clear()
             maskHistory.clear()
@@ -207,13 +198,26 @@ class EditorViewModel(
         _uiState.update { it.copy(maskBrush = transform(it.maskBrush)) }
     }
 
-    fun setAiExecutionMode(mode: AiExecutionMode) {
+    fun setOnlineAiEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            preferencesStore.saveAiExecutionMode(mode)
+            val session = googleSession.value
+            val targetMode = if (!enabled) {
+                AiExecutionMode.ON_DEVICE
+            } else if (session.selectedPath == CloudGeminiPath.PERSONAL_API_KEY && session.hasPersonalApiKey) {
+                AiExecutionMode.CLOUD_PERSONAL_GEMINI_KEY
+            } else {
+                AiExecutionMode.CLOUD_FIREBASE_AI
+            }
+            preferencesStore.saveAiExecutionMode(targetMode)
         }
     }
 
-    fun signInWithGoogle(activity: Activity, switchToCloudAfter: Boolean = true) {
+    fun signInWithGoogle(
+        activity: Activity,
+        switchToCloudAfter: Boolean = true,
+        processingStatusLabel: String = "Applying AI edit…",
+        offlineRequiresOnlineFormat: String = "Adding or generating \"%s\" requires Online (Cloud Gemini) or a Stable Diffusion server. Your photo wasn't changed."
+    ) {
         viewModelScope.launch {
             val res = authSessionManager.signInInteractive(activity)
             res.onSuccess { session ->
@@ -225,8 +229,23 @@ class EditorViewModel(
                     }
                     preferencesStore.saveAiExecutionMode(targetMode)
                 }
-                _uiState.update {
-                    it.copy(snackbarMessage = "Google Cloud AI ready (${session.email.ifBlank { session.displayName }})")
+                val retryPrompt = _uiState.value.pendingOnlineRetryPrompt
+                if (!retryPrompt.isNullOrBlank() && switchToCloudAfter) {
+                    _uiState.update {
+                        it.copy(
+                            pendingOnlineRetryPrompt = null,
+                            snackbarMessage = "Google Cloud AI ready (${session.email.ifBlank { session.displayName }})"
+                        )
+                    }
+                    submitAllInOnePrompt(
+                        prompt = retryPrompt,
+                        processingStatusLabel = processingStatusLabel,
+                        offlineRequiresOnlineFormat = offlineRequiresOnlineFormat
+                    )
+                } else {
+                    _uiState.update {
+                        it.copy(snackbarMessage = "Google Cloud AI ready (${session.email.ifBlank { session.displayName }})")
+                    }
                 }
             }.onFailure { err ->
                 _uiState.update {
@@ -234,6 +253,34 @@ class EditorViewModel(
                 }
             }
         }
+    }
+
+    fun switchToOnlineAndRetryPendingPrompt(
+        processingStatusLabel: String,
+        offlineRequiresOnlineFormat: String
+    ) {
+        val pending = _uiState.value.pendingOnlineRetryPrompt?.takeIf { it.isNotBlank() } ?: return
+        viewModelScope.launch {
+            val session = googleSession.value
+            val targetMode = if (session.selectedPath == CloudGeminiPath.PERSONAL_API_KEY && session.hasPersonalApiKey) {
+                AiExecutionMode.CLOUD_PERSONAL_GEMINI_KEY
+            } else {
+                AiExecutionMode.CLOUD_FIREBASE_AI
+            }
+            preferencesStore.saveAiExecutionMode(targetMode)
+            if (session.isSignedIn) {
+                _uiState.update { it.copy(pendingOnlineRetryPrompt = null) }
+                submitAllInOnePrompt(
+                    prompt = pending,
+                    processingStatusLabel = processingStatusLabel,
+                    offlineRequiresOnlineFormat = offlineRequiresOnlineFormat
+                )
+            }
+        }
+    }
+
+    fun dismissPendingOnlineRetry() {
+        _uiState.update { it.copy(pendingOnlineRetryPrompt = null) }
     }
 
     // --- Undo / Redo ---
@@ -421,7 +468,7 @@ class EditorViewModel(
         }
     }
 
-    // --- Mask Brush Painting ---
+    // --- Manual Mask Brush Painting ---
 
     fun beginMaskStroke() {
         val doc = _uiState.value.document ?: return
@@ -509,79 +556,6 @@ class EditorViewModel(
         commitDocument(doc.copy(layers = updated))
     }
 
-    // --- AI Target Brush Mask (for In-Session Prompts & Retouch) ---
-
-    fun toggleAiTargetBrush() {
-        val current = _uiState.value.activeTool
-        val next = if (current == EditorToolMode.AI_TARGET_BRUSH) EditorToolMode.LAYERS else EditorToolMode.AI_TARGET_BRUSH
-        _uiState.update { it.copy(activeTool = next) }
-    }
-
-    fun beginAiTargetStroke() {
-        val doc = _uiState.value.document ?: return
-        if (aiTargetMaskBitmap == null || aiTargetMaskBitmap?.isRecycled == true) {
-            val preview = _uiState.value.previewBitmap
-            val w = (preview?.width ?: doc.canvasWidth).coerceAtMost(960).coerceAtLeast(64)
-            val h = (preview?.height ?: doc.canvasHeight).coerceAtMost(960).coerceAtLeast(64)
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(Color.TRANSPARENT)
-            }
-            aiTargetMaskBitmap = bmp
-            _uiState.update { it.copy(targetMaskOverlayBitmap = bmp, hasTargetMask = true) }
-        }
-    }
-
-    fun paintAiTargetStroke(normX: Float, normY: Float) {
-        val mask = aiTargetMaskBitmap ?: return
-        val cx = normX.coerceIn(0f, 1f) * mask.width
-        val cy = normY.coerceIn(0f, 1f) * mask.height
-        val radius = (minOf(mask.width, mask.height) * 0.055f).coerceAtLeast(10f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                cx,
-                cy,
-                radius,
-                intArrayOf(
-                    Color.argb(165, 245, 158, 11),
-                    Color.argb(115, 245, 158, 11),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 0.6f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        Canvas(mask).drawCircle(cx, cy, radius, paint)
-        _uiState.update {
-            it.copy(
-                targetMaskOverlayBitmap = mask,
-                hasTargetMask = true,
-                targetMaskVersion = it.targetMaskVersion + 1
-            )
-        }
-    }
-
-    fun endAiTargetStroke() {
-        _uiState.update {
-            it.copy(
-                hasTargetMask = aiTargetMaskBitmap != null,
-                targetMaskVersion = it.targetMaskVersion + 1
-            )
-        }
-    }
-
-    fun clearAiTargetMask() {
-        aiTargetMaskBitmap?.recycle()
-        aiTargetMaskBitmap = null
-        _uiState.update {
-            it.copy(
-                targetMaskOverlayBitmap = null,
-                hasTargetMask = false,
-                targetMaskVersion = it.targetMaskVersion + 1,
-                activeTool = if (it.activeTool == EditorToolMode.AI_TARGET_BRUSH) EditorToolMode.LAYERS else it.activeTool
-            )
-        }
-    }
-
     // --- Curves & Adjustments ---
 
     fun updateCurvePoints(channel: CurveChannel, points: List<CurvePoint>, pushUndo: Boolean = false) {
@@ -657,113 +631,13 @@ class EditorViewModel(
         commitDocument(doc.copy(cropRatio = ratio))
     }
 
-    // --- AI Upscaler 2x / 4x with Before/After Split Comparison ---
+    // --- Unified All-in-One AI Execution (Offline vs Online) ---
 
-    fun openUpscaleModal(factor: Int = 2) {
-        generateUpscalePreview(factor)
-    }
-
-    fun generateUpscalePreview(factor: Int) {
-        val doc = _uiState.value.document ?: return
-        val activeLayer = doc.layers.find { it.id == doc.activeLayerId } ?: return
-        val source = proxyLayerBitmaps[activeLayer.id] ?: _uiState.value.previewBitmap ?: return
-
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    upscalePreview = UpscalePreviewState(
-                        factor = factor,
-                        isProcessing = true,
-                        originalBitmap = source,
-                        upscaledBitmap = null,
-                        origWidth = source.width,
-                        origHeight = source.height
-                    )
-                )
-            }
-            try {
-                val res = AiUpscalerEngine.upscale(
-                    source = source,
-                    factor = factor,
-                    deviceProfile = _deviceProfile.value,
-                    activeModel = activeAiModel.value
-                )
-                _uiState.update {
-                    it.copy(
-                        upscalePreview = UpscalePreviewState(
-                            factor = factor,
-                            isProcessing = false,
-                            originalBitmap = source,
-                            upscaledBitmap = res.bitmap,
-                            origWidth = res.origWidth,
-                            origHeight = res.origHeight,
-                            newWidth = res.newWidth,
-                            newHeight = res.newHeight,
-                            engineLabel = res.engineLabel
-                        )
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        upscalePreview = UpscalePreviewState(
-                            factor = factor,
-                            isProcessing = false,
-                            originalBitmap = source,
-                            origWidth = source.width,
-                            origHeight = source.height,
-                            errorMessage = e.localizedMessage ?: "Upscale failed."
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    fun applyUpscalePreview() {
-        val doc = _uiState.value.document ?: return
-        val state = _uiState.value.upscalePreview ?: return
-        val upscaled = state.upscaledBitmap ?: return
-        val activeLayer = doc.layers.find { it.id == doc.activeLayerId } ?: return
-
-        viewModelScope.launch {
-            pushUndoSnapshot(doc)
-            val newFileName = "layer_${activeLayer.id}_${System.currentTimeMillis()}.png"
-            projectRepository.saveLayerBitmap(doc.projectId, newFileName, upscaled)
-
-            val proxy = ProjectRepository.scaleDownIfNeeded(upscaled, 1440)
-            proxyLayerBitmaps[activeLayer.id] = proxy
-            loadedLayerFileNames[activeLayer.id] = newFileName
-
-            val updatedLayers = doc.layers.map {
-                if (it.id == activeLayer.id) it.copy(imageFileName = newFileName) else it
-            }
-            val newCanvasW = maxOf(doc.canvasWidth, state.newWidth)
-            val newCanvasH = maxOf(doc.canvasHeight, state.newHeight)
-
-            _uiState.update {
-                it.copy(
-                    upscalePreview = null,
-                    snackbarMessage = "${state.engineLabel} (${state.newWidth}×${state.newHeight})"
-                )
-            }
-            commitDocument(
-                doc.copy(
-                    canvasWidth = newCanvasW,
-                    canvasHeight = newCanvasH,
-                    layers = updatedLayers
-                )
-            )
-        }
-    }
-
-    fun dismissUpscaleModal() {
-        _uiState.update { it.copy(upscalePreview = null) }
-    }
-
-    // --- In-Session Multi-Turn AI Prompting (On-Device / Cloud Gemini / ComfyUI) ---
-
-    fun submitInSessionPrompt(prompt: String, processingStatusLabel: String) {
+    fun submitAllInOnePrompt(
+        prompt: String,
+        processingStatusLabel: String,
+        offlineRequiresOnlineFormat: String = "Adding or generating \"%s\" requires Online (Cloud Gemini) or a Stable Diffusion server. Your photo wasn't changed."
+    ) {
         val trimmed = prompt.trim()
         val doc = _uiState.value.document ?: return
         if (trimmed.isBlank()) return
@@ -773,18 +647,22 @@ class EditorViewModel(
             isUser = true,
             text = trimmed
         )
-        _uiState.update { it.copy(chatMessages = it.chatMessages + userMsg) }
+        _uiState.update {
+            it.copy(
+                chatMessages = it.chatMessages + userMsg,
+                pendingOnlineRetryPrompt = null
+            )
+        }
 
         val currentMode = aiExecutionMode.value
         val session = googleSession.value
-        val isCloudMode = currentMode == AiExecutionMode.CLOUD_FIREBASE_AI ||
-            currentMode == AiExecutionMode.CLOUD_PERSONAL_GEMINI_KEY
+        val isOnlineMode = currentMode.isOnline
 
-        if (isCloudMode && !session.isSignedIn) {
+        if (isOnlineMode && !session.isSignedIn) {
             val authErr = EditorChatMessage(
                 id = UUID.randomUUID().toString(),
                 isUser = false,
-                text = "Sign in with Google first to use Cloud Gemini AI, or switch back to On-Device mode.",
+                text = "Sign in with Google to use Online Cloud Gemini, or switch to Offline mode.",
                 isError = true
             )
             _uiState.update { it.copy(chatMessages = it.chatMessages + authErr) }
@@ -794,25 +672,23 @@ class EditorViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessingAi = true, processingLabel = processingStatusLabel) }
             try {
-                val hasTargetMask = aiTargetMaskBitmap != null && aiTargetMaskBitmap?.isRecycled == false
                 val cloudPath = when {
                     currentMode == AiExecutionMode.CLOUD_PERSONAL_GEMINI_KEY -> CloudGeminiPath.PERSONAL_API_KEY
                     currentMode == AiExecutionMode.CLOUD_FIREBASE_AI -> CloudGeminiPath.FIREBASE_AI_LOGIC
                     else -> session.selectedPath
                 }
-                val personalKey = if (isCloudMode) authSessionManager.getActivePersonalApiKey() else ""
+                val personalKey = if (isOnlineMode) authSessionManager.getActivePersonalApiKey() else ""
 
-                if (currentMode == AiExecutionMode.CLOUD_PERSONAL_GEMINI_KEY && personalKey.isBlank()) {
+                if (isOnlineMode && cloudPath == CloudGeminiPath.PERSONAL_API_KEY && personalKey.isBlank()) {
                     throw IllegalStateException("Personal Gemini API Key is empty for ${session.email}. Add your key in Settings or switch to Firebase AI.")
                 }
 
                 val diffusionServer = findActiveOrFirstDiffusionServer()
 
-                val plan = if (isCloudMode) {
+                val plan = if (isOnlineMode) {
                     cloudGeminiClient.planEditorPrompt(
                         prompt = trimmed,
                         canvasBitmap = _uiState.value.previewBitmap,
-                        hasTargetMask = hasTargetMask,
                         path = cloudPath,
                         personalApiKey = personalKey
                     ).getOrThrow()
@@ -820,18 +696,39 @@ class EditorViewModel(
                     localLlmRunner.planInSessionPrompt(
                         prompt = trimmed,
                         activeModel = activeAiModel.value,
-                        hasLocalDiffusionServer = diffusionServer != null,
-                        hasTargetMask = hasTargetMask
+                        hasLocalDiffusionServer = diffusionServer != null
                     )
+                }
+
+                val requiresOnlineAction = plan.actions
+                    .filterIsInstance<StudioAiAction.RequiresOnlineOrDiffusion>()
+                    .firstOrNull()
+                if (requiresOnlineAction != null) {
+                    val guidanceText = offlineRequiresOnlineFormat.format(requiresOnlineAction.prompt)
+                    val guidanceMsg = EditorChatMessage(
+                        id = UUID.randomUUID().toString(),
+                        isUser = false,
+                        text = guidanceText,
+                        engineBadge = plan.engineLabel
+                    )
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAi = false,
+                            processingLabel = null,
+                            pendingOnlineRetryPrompt = requiresOnlineAction.prompt,
+                            chatMessages = it.chatMessages + guidanceMsg
+                        )
+                    }
+                    return@launch
                 }
 
                 pushUndoSnapshot(doc, snapshotMasks = true)
                 var workingDoc = doc
                 val tags = mutableListOf<String>()
-                var triggerUpscaleFactor: Int? = null
 
                 for (action in plan.actions) {
                     when (action) {
+                        is StudioAiAction.RequiresOnlineOrDiffusion -> Unit
                         is StudioAiAction.AdjustTone -> {
                             workingDoc = workingDoc.copy(
                                 tone = workingDoc.tone.copy(
@@ -862,20 +759,44 @@ class EditorViewModel(
                             )
                             tags += action.filterPreset.name
                         }
+                        is StudioAiAction.AutoEnhance -> {
+                            val basePreview = _uiState.value.previewBitmap
+                            if (basePreview != null) {
+                                val enhanced = withContext(Dispatchers.Default) {
+                                    OneTapEnhancer.analyzeAndEnhance(basePreview, workingDoc.tone)
+                                }
+                                workingDoc = workingDoc.copy(
+                                    tone = enhanced.tone,
+                                    curves = enhanced.curves
+                                )
+                                tags += "1-Tap Enhance"
+                            }
+                        }
                         is StudioAiAction.RemoveBackground -> {
                             workingDoc = applyOfflineBgRemovalToDoc(workingDoc)
-                            tags += "BG Mask"
+                            tags += "BG Removed"
                         }
                         is StudioAiAction.ReplaceBackground -> {
                             workingDoc = applyOfflineBgRemovalToDoc(workingDoc)
-                            val bgBitmap = LocalPromptImageEngine.generateFromPrompt(
-                                prompt = action.prompt,
-                                size = 1024
-                            )
+                            val bgBitmap = if (diffusionServer != null) {
+                                localDiffusionClient.generateTextToImage(
+                                    serverModel = diffusionServer,
+                                    prompt = action.prompt,
+                                    width = workingDoc.canvasWidth.coerceIn(512, 1024),
+                                    height = workingDoc.canvasHeight.coerceIn(512, 1024)
+                                ).getOrElse {
+                                    LocalPromptImageEngine.generateFromPrompt(action.prompt, size = 1024)
+                                }
+                            } else {
+                                LocalPromptImageEngine.generateFromPrompt(
+                                    prompt = action.prompt,
+                                    size = 1024
+                                )
+                            }
                             val bgLayerId = UUID.randomUUID().toString()
                             val bgFile = "layer_${bgLayerId}.png"
                             projectRepository.saveLayerBitmap(workingDoc.projectId, bgFile, bgBitmap)
-                            proxyLayerBitmaps[bgLayerId] = bgBitmap
+                            proxyLayerBitmaps[bgLayerId] = ProjectRepository.scaleDownIfNeeded(bgBitmap, 1440)
                             loadedLayerFileNames[bgLayerId] = bgFile
                             val bgLayer = EditorLayer(
                                 id = bgLayerId,
@@ -894,10 +815,9 @@ class EditorViewModel(
                                 ?: workingDoc.layers.last()
                             val src = proxyLayerBitmaps[active.id] ?: _uiState.value.previewBitmap
                             if (src != null) {
-                                val targetMask = aiTargetMaskBitmap?.takeIf { !it.isRecycled }
-                                    ?: LocalAiRetouchEngine.estimateAutoZoneMask(src, AutoTargetZone.CLOTHES_TORSO)
+                                val targetMask = LocalAiRetouchEngine.estimateAutoZoneMask(src, AutoTargetZone.CLOTHES_TORSO)
                                 val retouched = LocalAiRetouchEngine.retouchClothes(src, targetMask, action.smoothness)
-                                if (targetMask !== aiTargetMaskBitmap) targetMask.recycle()
+                                targetMask.recycle()
                                 val newFile = "layer_${active.id}_${System.currentTimeMillis()}.png"
                                 projectRepository.saveLayerBitmap(workingDoc.projectId, newFile, retouched)
                                 proxyLayerBitmaps[active.id] = ProjectRepository.scaleDownIfNeeded(retouched, 1440)
@@ -915,15 +835,14 @@ class EditorViewModel(
                                 ?: workingDoc.layers.last()
                             val src = proxyLayerBitmaps[active.id] ?: _uiState.value.previewBitmap
                             if (src != null) {
-                                val targetMask = aiTargetMaskBitmap?.takeIf { !it.isRecycled }
-                                    ?: LocalAiRetouchEngine.estimateAutoZoneMask(src, AutoTargetZone.HAIR_HEAD)
+                                val targetMask = LocalAiRetouchEngine.estimateAutoZoneMask(src, AutoTargetZone.HAIR_HEAD)
                                 val styled = LocalAiRetouchEngine.styleHairAndGloss(
                                     src,
                                     targetMask,
                                     action.clarity,
                                     action.gloss
                                 )
-                                if (targetMask !== aiTargetMaskBitmap) targetMask.recycle()
+                                targetMask.recycle()
                                 val newFile = "layer_${active.id}_${System.currentTimeMillis()}.png"
                                 projectRepository.saveLayerBitmap(workingDoc.projectId, newFile, styled)
                                 proxyLayerBitmaps[active.id] = ProjectRepository.scaleDownIfNeeded(styled, 1440)
@@ -944,7 +863,7 @@ class EditorViewModel(
                                 width = w,
                                 height = h,
                                 prompt = action.prompt,
-                                targetMask = aiTargetMaskBitmap
+                                targetMask = null
                             )
                             val newId = UUID.randomUUID().toString()
                             val fileName = "layer_${newId}.png"
@@ -953,7 +872,7 @@ class EditorViewModel(
                             loadedLayerFileNames[newId] = fileName
                             val newLayer = EditorLayer(
                                 id = newId,
-                                name = "AI Paint: ${action.prompt.take(12)}",
+                                name = "AI Light: ${action.prompt.take(12)}",
                                 type = LayerType.AI_GENERATED,
                                 imageFileName = fileName,
                                 visible = true,
@@ -964,7 +883,7 @@ class EditorViewModel(
                                 layers = workingDoc.layers + newLayer,
                                 activeLayerId = newId
                             )
-                            tags += "Paint Layer"
+                            tags += "Light Overlay"
                         }
                         is StudioAiAction.InpaintWithLocalServer -> {
                             val server = diffusionServer
@@ -972,11 +891,11 @@ class EditorViewModel(
                             val active = workingDoc.layers.find { it.id == workingDoc.activeLayerId }
                                 ?: workingDoc.layers.last()
                             val src = proxyLayerBitmaps[active.id] ?: _uiState.value.previewBitmap
-                                ?: throw IllegalStateException("No canvas image available for diffusion inpaint.")
+                                ?: throw IllegalStateException("No canvas image available for local diffusion edit.")
                             val edited = localDiffusionClient.inpaint(
                                 serverModel = server,
                                 sourceBitmap = src,
-                                maskBitmap = aiTargetMaskBitmap,
+                                maskBitmap = null,
                                 prompt = action.prompt
                             ).getOrThrow()
                             val newId = UUID.randomUUID().toString()
@@ -999,13 +918,41 @@ class EditorViewModel(
                             )
                             tags += server.format.name
                         }
+                        is StudioAiAction.GenerateWithLocalServer -> {
+                            val server = diffusionServer
+                                ?: throw IllegalStateException("No A1111 or ComfyUI server registered in AI Model Hub.")
+                            val generated = localDiffusionClient.generateTextToImage(
+                                serverModel = server,
+                                prompt = action.prompt,
+                                width = workingDoc.canvasWidth.coerceIn(512, 1024),
+                                height = workingDoc.canvasHeight.coerceIn(512, 1024)
+                            ).getOrThrow()
+                            val newId = UUID.randomUUID().toString()
+                            val newFile = "layer_${newId}.png"
+                            projectRepository.saveLayerBitmap(workingDoc.projectId, newFile, generated)
+                            proxyLayerBitmaps[newId] = ProjectRepository.scaleDownIfNeeded(generated, 1440)
+                            loadedLayerFileNames[newId] = newFile
+                            val newLayer = EditorLayer(
+                                id = newId,
+                                name = "AI Art: ${action.prompt.take(12)}",
+                                type = LayerType.AI_GENERATED,
+                                imageFileName = newFile,
+                                visible = true,
+                                opacity = 1f,
+                                blendMode = LayerBlendMode.NORMAL
+                            )
+                            workingDoc = workingDoc.copy(
+                                layers = workingDoc.layers + newLayer,
+                                activeLayerId = newId
+                            )
+                            tags += "SD Text-to-Image"
+                        }
                         is StudioAiAction.CloudGeminiImageEdit -> {
                             val active = workingDoc.layers.find { it.id == workingDoc.activeLayerId }
                             val src = (active?.let { proxyLayerBitmaps[it.id] }) ?: _uiState.value.previewBitmap
                             val edited = cloudGeminiClient.editOrGenerateImage(
                                 prompt = action.prompt,
                                 sourceBitmap = src,
-                                targetMaskBitmap = aiTargetMaskBitmap,
                                 path = cloudPath,
                                 personalApiKey = personalKey
                             ).getOrThrow()
@@ -1016,7 +963,7 @@ class EditorViewModel(
                             loadedLayerFileNames[newId] = newFile
                             val newLayer = EditorLayer(
                                 id = newId,
-                                name = "Gemini: ${action.prompt.take(12)}",
+                                name = "AI Edit: ${action.prompt.take(12)}",
                                 type = LayerType.AI_GENERATED,
                                 imageFileName = newFile,
                                 visible = true,
@@ -1029,24 +976,42 @@ class EditorViewModel(
                             )
                             tags += "Gemini Edit"
                         }
-                        is StudioAiAction.Upscale -> {
-                            triggerUpscaleFactor = action.factor
-                            tags += "Upscale ${action.factor}×"
-                        }
-                        is StudioAiAction.GenerateLayer -> {
-                            val generated = LocalPromptImageEngine.generateFromPrompt(
-                                prompt = action.prompt,
-                                styleOverride = ProceduralArtStyle.AUTO_FROM_PROMPT,
-                                size = 1024
-                            )
+                        is StudioAiAction.GenerateNewImage -> {
+                            val generated = if (isOnlineMode) {
+                                cloudGeminiClient.editOrGenerateImage(
+                                    prompt = action.prompt,
+                                    sourceBitmap = null,
+                                    path = cloudPath,
+                                    personalApiKey = personalKey
+                                ).getOrThrow()
+                            } else if (diffusionServer != null) {
+                                localDiffusionClient.generateTextToImage(
+                                    serverModel = diffusionServer,
+                                    prompt = action.prompt,
+                                    width = workingDoc.canvasWidth.coerceIn(512, 1024),
+                                    height = workingDoc.canvasHeight.coerceIn(512, 1024)
+                                ).getOrElse {
+                                    LocalPromptImageEngine.generateFromPrompt(
+                                        prompt = action.prompt,
+                                        styleOverride = ProceduralArtStyle.AUTO_FROM_PROMPT,
+                                        size = 1024
+                                    )
+                                }
+                            } else {
+                                LocalPromptImageEngine.generateFromPrompt(
+                                    prompt = action.prompt,
+                                    styleOverride = ProceduralArtStyle.AUTO_FROM_PROMPT,
+                                    size = 1024
+                                )
+                            }
                             val newId = UUID.randomUUID().toString()
                             val newFile = "layer_${newId}.png"
                             projectRepository.saveLayerBitmap(workingDoc.projectId, newFile, generated)
-                            proxyLayerBitmaps[newId] = generated
+                            proxyLayerBitmaps[newId] = ProjectRepository.scaleDownIfNeeded(generated, 1440)
                             loadedLayerFileNames[newId] = newFile
                             val newLayer = EditorLayer(
                                 id = newId,
-                                name = "AI: ${action.prompt.take(12)}",
+                                name = "AI Art: ${action.prompt.take(12)}",
                                 type = LayerType.AI_GENERATED,
                                 imageFileName = newFile,
                                 visible = true,
@@ -1057,7 +1022,33 @@ class EditorViewModel(
                                 layers = workingDoc.layers + newLayer,
                                 activeLayerId = newId
                             )
-                            tags += "New Layer"
+                            tags += if (isOnlineMode) "Gemini Image" else "AI Image"
+                        }
+                        is StudioAiAction.Upscale -> {
+                            val active = workingDoc.layers.find { it.id == workingDoc.activeLayerId }
+                                ?: workingDoc.layers.last()
+                            val src = proxyLayerBitmaps[active.id] ?: _uiState.value.previewBitmap
+                            if (src != null) {
+                                val res = AiUpscalerEngine.upscale(
+                                    source = src,
+                                    factor = action.factor,
+                                    deviceProfile = _deviceProfile.value,
+                                    activeModel = activeAiModel.value
+                                )
+                                val newFile = "layer_${active.id}_${System.currentTimeMillis()}.png"
+                                projectRepository.saveLayerBitmap(workingDoc.projectId, newFile, res.bitmap)
+                                val proxy = ProjectRepository.scaleDownIfNeeded(res.bitmap, 1440)
+                                proxyLayerBitmaps[active.id] = proxy
+                                loadedLayerFileNames[active.id] = newFile
+                                workingDoc = workingDoc.copy(
+                                    canvasWidth = maxOf(workingDoc.canvasWidth, res.newWidth),
+                                    canvasHeight = maxOf(workingDoc.canvasHeight, res.newHeight),
+                                    layers = workingDoc.layers.map {
+                                        if (it.id == active.id) it.copy(imageFileName = newFile) else it
+                                    }
+                                )
+                                tags += "Upscale ${action.factor}× (${res.newWidth}×${res.newHeight})"
+                            }
                         }
                     }
                 }
@@ -1079,9 +1070,8 @@ class EditorViewModel(
                     )
                 }
                 commitDocument(workingDoc)
-                triggerUpscaleFactor?.let { factor ->
-                    openUpscaleModal(factor)
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val errText = e.localizedMessage ?: "AI prompt execution failed."
                 val errMsg = EditorChatMessage(
@@ -1102,7 +1092,7 @@ class EditorViewModel(
         }
     }
 
-    fun undoLastAiChatAction() {
+    fun undoLastAiAction() {
         undo()
     }
 
@@ -1132,171 +1122,6 @@ class EditorViewModel(
         }
         return installedModels.value.firstOrNull {
             it.format == ModelFormat.A1111_SERVER || it.format == ModelFormat.COMFYUI_SERVER
-        }
-    }
-
-    // --- Offline AI Studio Panel Actions ---
-
-    fun runOfflineBackgroundRemoval(statusLabel: String) {
-        val doc = _uiState.value.document ?: return
-        val activeLayer = doc.layers.find { it.id == doc.activeLayerId } ?: return
-        val sourceBitmap = proxyLayerBitmaps[activeLayer.id] ?: return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessingAi = true, processingLabel = statusLabel) }
-            try {
-                pushUndoSnapshot(doc, snapshotMasks = true)
-                val result = OfflineBgRemover.removeBackground(sourceBitmap)
-                val mutableMask = result.maskBitmap.copy(Bitmap.Config.ARGB_8888, true)
-                if (mutableMask !== result.maskBitmap) result.maskBitmap.recycle()
-
-                proxyMaskBitmaps[activeLayer.id]?.recycle()
-                proxyMaskBitmaps[activeLayer.id] = mutableMask
-
-                val maskName = activeLayer.maskFileName ?: "mask_${activeLayer.id}.png"
-                projectRepository.saveLayerBitmap(doc.projectId, maskName, mutableMask)
-
-                val updatedLayers = doc.layers.map {
-                    if (it.id == activeLayer.id) it.copy(maskFileName = maskName, maskInverted = false) else it
-                }
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        snackbarMessage = "Mask ready (${result.methodUsed.name})"
-                    )
-                }
-                commitDocument(doc.copy(layers = updatedLayers))
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        errorMessage = e.localizedMessage ?: "Background removal failed."
-                    )
-                }
-            }
-        }
-    }
-
-    fun runOneTapDetailEnhance(statusLabel: String) {
-        val doc = _uiState.value.document ?: return
-        val basePreview = _uiState.value.previewBitmap ?: return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessingAi = true, processingLabel = statusLabel) }
-            val result = withContext(Dispatchers.Default) {
-                OneTapEnhancer.analyzeAndEnhance(basePreview, doc.tone)
-            }
-            pushUndoSnapshot(doc)
-            _uiState.update {
-                it.copy(
-                    isProcessingAi = false,
-                    processingLabel = null,
-                    snackbarMessage = "1-Tap AI Enhance applied"
-                )
-            }
-            commitDocument(doc.copy(tone = result.tone, curves = result.curves))
-        }
-    }
-
-    fun generateLayerFromPrompt(
-        prompt: String,
-        style: ProceduralArtStyle,
-        statusLabel: String
-    ) {
-        val doc = _uiState.value.document ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessingAi = true, processingLabel = statusLabel) }
-            try {
-                val activeModel = activeAiModel.value
-                val finalPrompt = if (activeModel != null) {
-                    localLlmRunner.generateStudioRecipe(prompt, activeModel).recipe.enhancedPrompt
-                } else {
-                    prompt
-                }
-                val generated = LocalPromptImageEngine.generateFromPrompt(
-                    prompt = finalPrompt,
-                    styleOverride = style,
-                    size = 1024
-                )
-                pushUndoSnapshot(doc)
-                val layerId = UUID.randomUUID().toString()
-                val fileName = "layer_${layerId}.png"
-                projectRepository.saveLayerBitmap(doc.projectId, fileName, generated)
-                proxyLayerBitmaps[layerId] = generated
-                loadedLayerFileNames[layerId] = fileName
-
-                val newLayer = EditorLayer(
-                    id = layerId,
-                    name = "AI: ${prompt.take(16).ifBlank { "Art" }}",
-                    type = LayerType.AI_GENERATED,
-                    imageFileName = fileName,
-                    visible = true,
-                    opacity = 1f,
-                    blendMode = LayerBlendMode.NORMAL
-                )
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        snackbarMessage = "AI layer added"
-                    )
-                }
-                commitDocument(doc.copy(layers = doc.layers + newLayer, activeLayerId = layerId))
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        errorMessage = e.localizedMessage ?: "Prompt generation failed."
-                    )
-                }
-            }
-        }
-    }
-
-    fun applyAiGradingGoal(goal: String, statusLabel: String) {
-        val doc = _uiState.value.document ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isProcessingAi = true, processingLabel = statusLabel) }
-            try {
-                val output = localLlmRunner.generateStudioRecipe(goal, activeAiModel.value)
-                val recipe = output.recipe
-                val filterPreset = runCatching {
-                    FilterPreset.valueOf(recipe.filterPreset)
-                }.getOrDefault(FilterPreset.NONE)
-
-                pushUndoSnapshot(doc)
-                val updatedTone = doc.tone.copy(
-                    exposure = recipe.exposure.coerceIn(-1.5f, 1.5f),
-                    contrast = recipe.contrast.coerceIn(-0.9f, 0.9f),
-                    highlights = recipe.highlights.coerceIn(-1f, 1f),
-                    shadows = recipe.shadows.coerceIn(-1f, 1f),
-                    saturation = recipe.saturation.coerceIn(-1f, 1f),
-                    vibrance = recipe.vibrance.coerceIn(-1f, 1f),
-                    temperature = recipe.temperature.coerceIn(-1f, 1f),
-                    sharpness = recipe.sharpness.coerceIn(0f, 1f),
-                    activeFilter = filterPreset,
-                    filterIntensity = 0.85f
-                )
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        snackbarMessage = "${output.engineLabel}: ${recipe.summary}"
-                    )
-                }
-                commitDocument(doc.copy(tone = updatedTone))
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isProcessingAi = false,
-                        processingLabel = null,
-                        errorMessage = e.localizedMessage ?: "AI grading failed."
-                    )
-                }
-            }
         }
     }
 
@@ -1404,8 +1229,6 @@ class EditorViewModel(
     override fun onCleared() {
         super.onCleared()
         clearBitmaps()
-        aiTargetMaskBitmap?.recycle()
-        aiTargetMaskBitmap = null
         localLlmRunner.release()
     }
 }

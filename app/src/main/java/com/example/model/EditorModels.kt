@@ -138,11 +138,9 @@ enum class AspectRatioOption(val ratio: Float?) {
 enum class EditorToolMode {
     LAYERS,
     MASK_BRUSH,
-    AI_TARGET_BRUSH,
     CURVES,
     ADJUST,
     FILTERS,
-    AI_STUDIO,
     CROP_TRANSFORM
 }
 
