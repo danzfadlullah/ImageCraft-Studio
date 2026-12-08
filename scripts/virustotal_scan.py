@@ -131,8 +131,9 @@ def upload(path):
         url = f"{API_BASE}/files"
     else:
         url = _extract(api_request("GET", f"{API_BASE}/files/upload_url"), "upload_url")
-        # upload_url is a one-off presigned endpoint; API key header not needed.
+        # The upload_url POST also requires the API key header (observed 401 without it).
         req = urllib.request.Request(url, data=body, method="POST")
+        req.add_header("x-apikey", API_KEY)
         req.add_header("Content-Type", headers["Content-Type"])
         with urllib.request.urlopen(req, timeout=600) as resp:
             return _extract(json.loads(resp.read().decode()), "id")
