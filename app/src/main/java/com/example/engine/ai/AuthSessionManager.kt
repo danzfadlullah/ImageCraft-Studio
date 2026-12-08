@@ -8,7 +8,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.R
 import com.example.data.local.PreferencesStore
 import com.example.model.CloudGeminiPath
 import com.example.model.GoogleAccountSession
@@ -47,8 +46,26 @@ class AuthSessionManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val credentialManager by lazy { CredentialManager.create(appContext) }
 
+    // Firebase is optional: a clean checkout has no google-services.json, so
+    // FirebaseApp is uninitialized and R.string.default_web_client_id does not
+    // exist. Resolve both at runtime (same pattern as AppCheckHelper) and let
+    // every feature degrade to signed-out instead of crashing or not compiling.
+    private val firebaseAuthOrNull: FirebaseAuth?
+        get() = runCatching { Firebase.auth }.getOrNull()
+
+    private fun webClientIdOrNull(context: Context): String? {
+        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resId == 0) return null
+        return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
     private val authUserFlow = callbackFlow {
-        val auth = Firebase.auth
+        val auth = firebaseAuthOrNull
+        if (auth == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
         trySend(auth.currentUser)
         val listener = FirebaseAuth.AuthStateListener { fa ->
             trySend(fa.currentUser)
@@ -97,15 +114,15 @@ class AuthSessionManager(
     }
 
     suspend fun getActivePersonalApiKey(): String {
-        val uid = Firebase.auth.currentUser?.uid.orEmpty()
+        val uid = firebaseAuthOrNull?.currentUser?.uid.orEmpty()
         if (uid.isBlank()) return ""
         return preferencesStore.observePersonalGeminiKey(uid).first()
     }
 
     fun attemptSilentSignIn() {
-        if (Firebase.auth.currentUser != null) return
-        val clientId = runCatching { appContext.getString(R.string.default_web_client_id) }.getOrNull()
-            ?: return
+        val auth = firebaseAuthOrNull ?: return
+        if (auth.currentUser != null) return
+        val clientId = webClientIdOrNull(appContext) ?: return
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
             .setServerClientId(clientId)
@@ -120,7 +137,7 @@ class AuthSessionManager(
                 val cred = credentialManager.getCredential(appContext, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                    Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                    auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 }
             } catch (_: Exception) {
                 // Silent auto sign-in stays optional and non-blocking
@@ -129,11 +146,10 @@ class AuthSessionManager(
     }
 
     suspend fun signInInteractive(activity: Activity): Result<GoogleAccountSession> {
-        val clientId = try {
-            activity.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            return Result.failure(IllegalStateException("Google Sign-In configuration missing: default_web_client_id"))
-        }
+        val auth = firebaseAuthOrNull
+            ?: return Result.failure(IllegalStateException("Firebase is not configured in this build: missing google-services.json"))
+        val clientId = webClientIdOrNull(activity)
+            ?: return Result.failure(IllegalStateException("Google Sign-In configuration missing: default_web_client_id"))
 
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
         val request = GetCredentialRequest.Builder()
@@ -145,7 +161,7 @@ class AuthSessionManager(
             val cred = result.credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                val authResult = Firebase.auth
+                val authResult = auth
                     .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
                     .await()
                 val user = authResult.user
@@ -180,18 +196,18 @@ class AuthSessionManager(
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                runCatching { firebaseAuthOrNull?.signOut() }
             }
         }
     }
 
     suspend fun savePersonalApiKey(apiKey: String) {
-        val uid = Firebase.auth.currentUser?.uid ?: return
+        val uid = firebaseAuthOrNull?.currentUser?.uid ?: return
         preferencesStore.savePersonalGeminiKey(uid, apiKey)
     }
 
     suspend fun selectCloudPath(path: CloudGeminiPath) {
-        val uid = Firebase.auth.currentUser?.uid ?: return
+        val uid = firebaseAuthOrNull?.currentUser?.uid ?: return
         preferencesStore.saveCloudGeminiPath(uid, path)
     }
 }

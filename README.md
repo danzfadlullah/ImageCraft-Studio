@@ -86,6 +86,10 @@ A release build needs your own upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD
 Without a keystore the release build fails on purpose, so no unsigned or
 un-updatable release can ever slip out by accident.
 
+Firebase/Google sign-in features additionally need a `google-services.json` from
+your Firebase project at `app/google-services.json`. Without it the app still
+builds and runs fully offline — sign-in simply stays unavailable.
+
 ## CI/CD & releases (GitHub Actions)
 
 The [`build.yml`](.github/workflows/build.yml) workflow:
