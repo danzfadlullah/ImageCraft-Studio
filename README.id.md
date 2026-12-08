@@ -88,7 +88,6 @@ Build release butuh keystore upload sendiri (`KEYSTORE_PATH`, `STORE_PASSWORD`,
 
 ```bash
 ./gradlew :app:assembleRelease     # APK release bertanda tangan
-./gradlew :app:bundleRelease       # AAB untuk Play Store
 ```
 
 Tanpa keystore, build release gagal dengan sengaja, supaya tidak ada rilis tanpa

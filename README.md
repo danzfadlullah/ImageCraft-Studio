@@ -91,7 +91,6 @@ A release build needs your own upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD
 
 ```bash
 ./gradlew :app:assembleRelease     # signed release APK
-./gradlew :app:bundleRelease       # AAB for the Play Store
 ```
 
 Without a keystore the release build fails on purpose, so no unsigned or

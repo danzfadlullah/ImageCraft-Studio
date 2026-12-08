@@ -93,7 +93,6 @@ Una compilación de release necesita tu propio almacén de claves de subida (`KE
 
 ```bash
 ./gradlew :app:assembleRelease     # APK de release firmado
-./gradlew :app:bundleRelease       # AAB para Play Store
 ```
 
 Sin almacén de claves, la compilación de release falla a propósito, para que ninguna

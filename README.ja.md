@@ -88,7 +88,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 
 ```bash
 ./gradlew :app:assembleRelease     # 署名済みリリース APK
-./gradlew :app:bundleRelease       # Play Store 用 AAB
 ```
 
 キーストアがない場合、リリースビルドは意図的に失敗します。署名なしや更新不能な

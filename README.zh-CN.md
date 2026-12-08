@@ -81,7 +81,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 
 ```bash
 ./gradlew :app:assembleRelease     # 已签名发布 APK
-./gradlew :app:bundleRelease       # 适用于 Play 商店的 AAB
 ```
 
 没有密钥库时发布构建会刻意失败，以免误发未签名或不可更新的版本。

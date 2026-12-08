@@ -117,13 +117,13 @@ jobs:
             echo "::warning::Secret KEYSTORE_BASE64 kosong — rilis akan berisi APK build CI (debug-signed), bukan APK release bertanda tangan."
           fi
 
-      - name: Build signed release (APK + AAB)
+      - name: Build signed release APK
         if: steps.signing.outputs.configured == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Build CI APK (fallback tanpa keystore)
         if: steps.signing.outputs.configured != 'true'
@@ -135,7 +135,6 @@ jobs:
           mkdir -p dist
           if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
             cp app/build/outputs/apk/release/*.apk "dist/ImageCraft-Studio-${{ github.ref_name }}.apk"
-            cp app/build/outputs/bundle/release/*.aab "dist/ImageCraft-Studio-${{ github.ref_name }}.aab"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             cp app/build/outputs/apk/debug/*.apk "dist/ImageCraft-Studio-${{ github.ref_name }}-ci-debug-signed.apk"
@@ -183,7 +182,7 @@ jobs:
           VT_CONFIGURED: ${{ steps.virustotal.outputs.configured }}
         run: |
           if [ "$SIGNED" = "true" ]; then
-            printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — release APK and AAB, signed with the repository owner's upload keystore." "" "To build it yourself, see the Local build section of the README." > release-body.md
+            printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — signed release APK (upload keystore)." "" "To build it yourself, see the Local build section of the README." > release-body.md
           else
             printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — CI-built APK (debug-signed) because no keystore secret is configured on this repository yet." "" "This is not an upload-key-signed release APK. For a Play-Store-ready release, add the KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets, then push a new tag." > release-body.md
           fi

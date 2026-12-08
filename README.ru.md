@@ -91,7 +91,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 
 ```bash
 ./gradlew :app:assembleRelease     # подписанный релизный APK
-./gradlew :app:bundleRelease       # AAB для Play Store
 ```
 
 Без хранилища ключей релизная сборка намеренно завершается с ошибкой, чтобы случайно
