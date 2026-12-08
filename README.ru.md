@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="Статус сборки">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -80,7 +78,7 @@ ImageCraft Studio — приложение для редактирования �
 ```
 
 В чистом клоне сначала создайте отладочное хранилище ключей (отладочная подпись ссылается на
-`./debug.keystore` — CI делает это автоматически):
+`./debug.keystore`):
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -102,38 +100,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 Для функций Firebase/входа через Google дополнительно нужен `google-services.json` из вашего
 проекта Firebase в `app/google-services.json`. Без него приложение по-прежнему собирается и
 полностью работает офлайн — просто становится недоступным вход.
-
-## CI/CD и релизы (GitHub Actions)
-
-Workflow [`build.yml`](.github/workflows/build.yml):
-
-- **Push в `main`, pull request, ручной dispatch** → модульные тесты и отладочный APK,
-  который загружается как *workflow artifact*.
-- **Push тега версии `v*` (например, `v1.0.0`)** → после сборки тот же workflow создаёт
-  **GitHub Release** для этого тега с собранными артефактами.
-  - Если секреты хранилища ключей настроены (`KEYSTORE_BASE64`, `STORE_PASSWORD`,
-    `KEY_PASSWORD`), релиз содержит подписанные APK + AAB.
-  - Если нет — APK сборки CI (подписан отладочным ключом), и в описании релиза это прямо
-    указано: включите все три секрета, когда будете готовы к релизу для Play Store.
-- **Сканирование и оценка VirusTotal** — когда задан секрет `VIRUSTOTAL_API_KEY`,
-  каждый релизный артефакт загружается в VirusTotal
-  ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) до создания GitHub Release,
-  а в тело релиза записываются только ссылки на страницу каждого файла в VirusTotal
-  (числа обнаружений не показываются на странице релиза и остаются в логе workflow).
-  Далее обнаружения оцениваются: вероятный **ложноположительный результат** (общие/
-  эвристические имена без согласия авторитетных движков) объясняется рядом со ссылкой,
-  и релиз продолжается; подозрение на **реальную угрозу** (конкретные имена вредоносного
-  ПО, подтверждённые авторитетными движками) **отменяет релиз** и прикладывает к
-  неудавшемуся запуску отчёт аудита исходного кода. Бесплатный ключ API можно получить
-  на странице аккаунта VirusTotal и добавить как секрет репозитория. Без ключа
-  сканирование пропускается с предупреждением, а тело релиза помечается как несканированное.
-
-Перед созданием релизного тега поднимите `versionCode` и `versionName` в
-`app/build.gradle.kts`, затем:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## Конфиденциальность и офлайн-режим
 

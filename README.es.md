@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="Estado de compilación">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -81,7 +79,7 @@ mediante el wrapper.
 ```
 
 En un clon limpio, genera primero el almacén de claves de depuración (la configuración de
-firma de depuración apunta a `./debug.keystore`; la CI lo hace automáticamente):
+firma de depuración apunta a `./debug.keystore`):
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -105,40 +103,6 @@ Las funciones de Firebase/inicio de sesión con Google necesitan además un
 `google-services.json` de tu proyecto de Firebase en `app/google-services.json`. Sin él, la
 app compila y funciona por completo sin conexión; el inicio de sesión queda simplemente
 no disponible.
-
-## CI/CD y releases (GitHub Actions)
-
-El workflow [`build.yml`](.github/workflows/build.yml):
-
-- **Push a `main`, pull requests, dispatch manual** → ejecuta las pruebas unitarias y
-  compila un APK de depuración, que se sube como *workflow artifact*.
-- **Push de una etiqueta de versión `v*` (p. ej. `v1.0.0`)** → tras compilar, el mismo
-  workflow crea una **GitHub Release** para esa etiqueta con los artefactos generados.
-  - Si los secretos del almacén de claves están configurados (`KEYSTORE_BASE64`,
-    `STORE_PASSWORD`, `KEY_PASSWORD`), la release contiene el APK + AAB firmados.
-  - Si no, contiene el APK compilado en CI (firmado con la clave de depuración) y la
-    nota de la release lo indica expresamente: activa los tres secretos
-    cuando estés listo para una release apta para Play Store.
-- **Escaneo y valoración con VirusTotal** — cuando el secreto `VIRUSTOTAL_API_KEY` está
-  configurado, cada artefacto de la release se sube a VirusTotal
-  ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) antes de crear la GitHub
-  Release, y solo un enlace a la página de VirusTotal de cada archivo va al cuerpo de la
-  release (los conteos de detección no aparecen en la página de la release; quedan en el
-  registro del workflow). Las detecciones se valoran así: un posible **falso positivo**
-  (nombres genéricos/heurísticos, sin acuerdo de motores reputados) se explica junto a su
-  enlace y la release continúa; una posible **amenaza real** (nombres de malware
-  específicos corroborados por motores reputados) **cancela la release** y adjunta un
-  informe de auditoría del código fuente al run fallido. Obtén una clave API gratuita en
-  la página de tu cuenta de VirusTotal y añádela como secreto del repositorio. Sin la
-  clave, el escaneo se omite con una advertencia y el cuerpo de la release se marca como
-  no escaneado.
-
-Antes de etiquetar una release, sube `versionCode` y `versionName` en
-`app/build.gradle.kts`, y luego:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## Privacidad y modo sin conexión
 

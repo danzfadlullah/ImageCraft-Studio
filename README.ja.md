@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="ビルドステータス">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -77,7 +75,7 @@ ImageCraft Studio は **デバイス上で完全にオフライン** で使え�
 ```
 
 クリーンなクローンでは、まずデバッグ用キーストアを作成してください（デバッグ署名設定は
-`./debug.keystore` を指します。CI では自動生成されます）。
+`./debug.keystore` を指します）。
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -99,36 +97,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 Firebase / Google サインイン機能には、Firebase プロジェクトの `google-services.json` が
 `app/google-services.json` に必要です。なくてもアプリは完全にオフラインでビルド・動作し、
 サインインだけが利用不可になるだけです。
-
-## CI/CD とリリース（GitHub Actions）
-
-[`build.yml`](.github/workflows/build.yml) ワークフロー:
-
-- **`main` への push、プルリクエスト、手動 dispatch** → ユニットテストを実行し、
-  デバッグ APK をビルドして *workflow artifact* としてアップロードします。
-- **バージョンタグ `v*` の push（例: `v1.0.0`）** → ビルド後に同じワークフローが
-  そのタグの **GitHub Release** を作成し、ビルド成果物を添付します。
-  - キーストアのシークレットが設定されていれば（`KEYSTORE_BASE64`、`STORE_PASSWORD`、
-    `KEY_PASSWORD`）、リリースには署名済み APK + AAB が含まれます。
-  - 設定されていなければ、CI ビルドの APK（デバッグ署名）が含まれ、リリースノートに
-    その旨が明記されます。Play Store 対応リリースにする準備ができたら 3 つのシークレットを設定してください。
-- **VirusTotal スキャンと評価** — `VIRUSTOTAL_API_KEY` シークレットが設定されると、
-  GitHub Release の作成前にすべてのリリース成果物を VirusTotal にアップロードして
-  スキャンし（[scripts/virustotal_scan.py](scripts/virustotal_scan.py)）、各ファイルの
-  VirusTotal ページへのリンクのみをリリースボディに記載します
-  （検出数はリリースページには表示されず、ワークフローログにのみ残ります）。
-  検出結果は評価されます。**誤検知の可能性が高い**場合（汎用/ヒューリスティックな名前で、
-  定評あるエンジンの一致がない）はリンクの横にその旨を説明してリリースを続け、
-  **実際の脅威が疑われる**場合（定評あるエンジンが裏付ける具体的なマルウェア名）は
-  **リリースをキャンセル**し、失敗した run にソースコード監査レポートを添付します。
-  VirusTotal アカウントページで無料 API キーを取得し、リポジトリシークレットとして追加してください。
-  キーがなければスキャンは警告つきでスキップされ、リリースボディに未スキャンである旨が記載されます。
-
-リリースタグを作る前に、`app/build.gradle.kts` の `versionCode` と `versionName` を上げてから:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## プライバシーとオフライン
 

@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="构建状态">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -70,7 +68,7 @@ ImageCraft Studio 是一款 Android 照片编辑应用，可在**设备上完全
 ./gradlew :app:assembleDebug       # 调试 APK → app/build/outputs/apk/debug/
 ```
 
-在干净的克隆中，请先生成调试密钥库（调试签名配置指向 `./debug.keystore`，CI 会自动生成）：
+在干净的克隆中，请先生成调试密钥库（调试签名配置指向 `./debug.keystore`）：
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -90,33 +88,6 @@ keytool -genkeypair -keystore debug.keystore -storepass android -keypass android
 
 Firebase/Google 登录功能还需要在 `app/google-services.json` 放置你 Firebase 项目的
 `google-services.json`。缺少时应用仍可完整离线构建与运行，仅登录不可用。
-
-## CI/CD 与发布（GitHub Actions）
-
-工作流 [`build.yml`](.github/workflows/build.yml)：
-
-- **推送至 `main`、拉取请求、手动触发** → 运行单元测试并构建调试 APK，上传为工作流工件。
-- **推送版本标签 `v*`（如 `v1.0.0`）** → 构建成功后，同一工作流为该标签创建
-  **GitHub Release** 并附上构建产物。
-  - 若已配置密钥库机密（`KEYSTORE_BASE64`、`STORE_PASSWORD`、`KEY_PASSWORD`），
-    发布含签名 APK + AAB。
-  - 若未配置，发布含 CI 构建 APK（调试签名），且发布说明会明确标注——准备好发布
-    Play 商店版本时再启用这三个机密。
-- **VirusTotal 扫描与研判** — 当设置了 `VIRUSTOTAL_API_KEY` 机密时，每个发布工件都会在
-  创建 GitHub Release 前上传至 VirusTotal 扫描
-  （[scripts/virustotal_scan.py](scripts/virustotal_scan.py)），且只有每个文件在 VirusTotal
-  页面上的链接会写入发布说明（检出计数不在发布页面展示，仅保留在工作流日志中）。
-  随后对检出结果进行研判：疑似**误报**（通用/启发式名称，无权威引擎一致结论）的，
-  在链接旁说明研判结论后继续发布；疑似**真实威胁**（有权威引擎佐证的具体恶意软件名称）的，
-  **取消发布**，并将源码审计报告附加到失败的工作流运行中。
-  你可从 VirusTotal 账户页获取免费 API 密钥并添加为仓库机密。未配置密钥时扫描会跳过并给出
-  警告，发布说明也会标注未扫描。
-
-创建发布标签前，请先在 `app/build.gradle.kts` 中提升 `versionCode` 与 `versionName`，然后：
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## 隐私与离线模式
 

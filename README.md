@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="Build status">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -80,7 +78,7 @@ bundled via the wrapper.
 ```
 
 On a clean checkout, generate the debug keystore first (the debug signing config
-points at `./debug.keystore` — CI does this automatically):
+points at `./debug.keystore`):
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -102,40 +100,6 @@ un-updatable release can ever slip out by accident.
 Firebase/Google sign-in features additionally need a `google-services.json` from
 your Firebase project at `app/google-services.json`. Without it the app still
 builds and runs fully offline — sign-in simply stays unavailable.
-
-## CI/CD & releases (GitHub Actions)
-
-The [`build.yml`](.github/workflows/build.yml) workflow:
-
-- **Push to `main`, pull requests, manual dispatch** → runs the unit tests, builds a
-  debug APK, and uploads it as a workflow artifact.
-- **Push a version tag `v*` (e.g. `v1.0.0`)** → after the build succeeds, the same
-  workflow creates a **GitHub Release** for that tag with the built artifacts attached.
-  - If the keystore secrets are configured (`KEYSTORE_BASE64`, `STORE_PASSWORD`,
-    `KEY_PASSWORD`), the release contains the signed release APK + AAB.
-  - If they are not, the release contains the CI-built APK (debug-signed) and says so
-    in the release body — add the three secrets when you are ready for a
-    Play-Store-ready release.
-
-- **VirusTotal scan & assessment** — when the `VIRUSTOTAL_API_KEY` secret is set,
-  every release artifact is uploaded to VirusTotal
-  ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) before the GitHub
-  Release is created, and only a link to each file's VirusTotal page goes into
-  the release body (detection counts stay in the workflow log). Detections are
-  then assessed: a likely **false positive** (generic/heuristic names, no
-  established-engine agreement) is explained next to its link and the release
-  proceeds; a suspected **real threat** (specific malware names corroborated by
-  established engines) **cancels the release** and attaches a source-code audit
-  report to the failed run. Get a free API key from your VirusTotal account
-  page and add it as a repository secret. Without the key, the scan is skipped
-  with a warning and the release body is stamped as unscanned.
-
-Before tagging a release, bump `versionCode` and `versionName` in
-`app/build.gradle.kts`, then:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## Privacy & offline mode
 

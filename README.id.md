@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml">
-    <img src="https://github.com/danzfadlullah/ImageCraft-Studio/actions/workflows/build.yml/badge.svg" alt="Status build">
   </a>
   <img src="https://img.shields.io/badge/platform-Android%20API%2024%2B-3DDC84" alt="Android API 24+">
   <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF" alt="Kotlin 2.4">
@@ -77,7 +75,7 @@ Syarat: **JDK 17+** dan **Android SDK** (platform API 36.1). Gradle dibundel lew
 ```
 
 Di checkout bersih, buat dulu debug keystore (konfigurasi signing debug menunjuk ke
-`./debug.keystore` — CI melakukannya otomatis):
+`./debug.keystore`):
 
 ```bash
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
@@ -99,38 +97,6 @@ tanda tangan yang tidak bisa diperbarui keluar secara tidak sengaja.
 Fitur Firebase/masuk Google juga butuh `google-services.json` dari proyek Firebase-mu
 di `app/google-services.json`. Tanpanya aplikasi tetap ter-build dan berjalan penuh
 secara offline — masuk saja yang tidak tersedia.
-
-## CI/CD & rilis (GitHub Actions)
-
-Workflow [`build.yml`](.github/workflows/build.yml):
-
-- **Push ke `main`, pull request, dispatch manual** → menjalankan unit test dan build
-  APK debug, lalu mengunggahnya sebagai *workflow artifact*.
-- **Push tag versi `v*` (mis. `v1.0.0`)** → setelah build selesai, workflow yang sama
-  membuat **GitHub Release** untuk tag tersebut dengan artefak hasil build.
-  - Bila secret keystore terisi (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`),
-    rilis berisi APK + AAB release yang ditandatangani keystore itu.
-  - Bila belum terisi, rilis berisi APK build CI (ditandatangani debug key) dan
-    catatan rilis menandainya secara eksplisit — aktifkan ketiga secret itu bila ingin
-    rilis siap Play Store.
-- **Pindai & penilaian VirusTotal** — bila secret `VIRUSTOTAL_API_KEY` terisi, setiap
-  artefak rilis diunggah ke VirusTotal ([scripts/virustotal_scan.py](scripts/virustotal_scan.py))
-  sebelum GitHub Release dibuat, dan hanya link ke halaman VirusTotal tiap file yang
-  ditulis ke body rilis (angka deteksi tidak ditampilkan di halaman rilis; tersimpan di
-  log workflow). Deteksi lalu dinilai: **false positive** yang mungkin (nama generik/
-  heuristik, tanpa kesepakatan engine bereputasi) tetap diterbitkan dengan penjelasan di
-  samping linknya, sedangkan dugaan **ancaman nyata** (nama malware spesifik yang
-  dikuatkan engine bereputasi) **membatalkan rilis** dan melampirkan laporan audit kode
-  sumber pada run yang gagal. Ambil API key gratis dari halaman akun VirusTotal-mu dan
-  tambahkan sebagai repository secret. Tanpa key, pindai dilewati dengan peringatan dan
-  body rilis ditandai belum dipindai.
-
-Sebelum membuat tag rilis, naikkan `versionCode` dan `versionName` di
-`app/build.gradle.kts`, lalu:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
 
 ## Privasi & mode offline
 
