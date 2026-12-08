@@ -64,13 +64,19 @@ jobs:
             echo "::warning::GOOGLE_SERVICES_JSON secret is empty — Firebase/Google sign-in is disabled in this build (offline features keep working)."
           fi
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
-
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      # One Gradle invocation for tests + debug build. On version tags the
+      # debug APK is skipped: the release job builds the release APK, and the
+      # tests above still gate it.
+      - name: Run unit tests & build debug APK
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            ./gradlew :app:testDebugUnitTest --stacktrace
+          else
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+          fi
 
       - name: Upload debug APK artifact
+        if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: ImageCraft-Studio-debug-${{ github.ref_name }}
