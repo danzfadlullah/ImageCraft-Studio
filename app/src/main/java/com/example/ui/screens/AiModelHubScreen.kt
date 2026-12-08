@@ -73,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.AUTH_REAUTH_FAILED
 import com.example.engine.ai.DeviceProfiler
 import com.example.engine.ai.FIREBASE_NOT_CONFIGURED
 import com.example.model.CloudGeminiPath
@@ -278,10 +279,10 @@ fun AiModelHubScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (uiState.errorMessage == FIREBASE_NOT_CONFIGURED) {
-                                stringResource(R.string.firebase_not_configured_message)
-                            } else {
-                                uiState.errorMessage ?: uiState.statusMessage.orEmpty()
+                            text = when (uiState.errorMessage) {
+                                FIREBASE_NOT_CONFIGURED -> stringResource(R.string.firebase_not_configured_message)
+                                AUTH_REAUTH_FAILED -> stringResource(R.string.auth_reauth_failed_message)
+                                else -> uiState.errorMessage ?: uiState.statusMessage.orEmpty()
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,

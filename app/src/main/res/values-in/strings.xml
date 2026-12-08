@@ -199,6 +199,7 @@
     <string name="google_cloud_section_title">Gemini Cloud Google (Opsional)</string>
     <string name="google_cloud_optional_hint">Tetap offline kapan saja, atau masuk Google untuk memakai Firebase AI maupun API Key Gemini pribadi.</string>
     <string name="firebase_not_configured_message">Masuk Google belum disiapkan di build ini (konfigurasi Firebase tidak ada), jadi AI cloud tidak tersedia. Edit foto offline dan AI di perangkat tetap berfungsi seperti biasa.</string>
+    <string name="auth_reauth_failed_message">Masuk Google gagal diselesaikan (reauthentikasi akun gagal). Ini biasanya karena SHA-1 kunci penandatangan rilis belum didaftarkan di Firebase — tambahkan di Firebase Console → Project settings → Your apps, lalu coba lagi.</string>
     <string name="updater_title">Versi baru tersedia</string>
     <string name="updater_message_format">ImageCraft Studio %1$s siap diunduh (%2$s). Proyekmu tidak berubah; pembaruan dipasang menimpa aplikasi saat ini.</string>
     <string name="updater_download">Unduh pembaruan</string>

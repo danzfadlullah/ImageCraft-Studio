@@ -44,6 +44,23 @@ const val FIREBASE_NOT_CONFIGURED = "FIREBASE_NOT_CONFIGURED"
 
 class FirebaseNotConfiguredException : IllegalStateException(FIREBASE_NOT_CONFIGURED)
 
+// GMS status 16 ("Account reauth failed") — most often the signing key's
+// SHA-1 is not registered in the Firebase project. Mapped to a localized,
+// actionable message in the UI.
+const val AUTH_REAUTH_FAILED = "AUTH_REAUTH_FAILED"
+
+class AuthReauthFailedException : IllegalStateException(AUTH_REAUTH_FAILED)
+
+private fun Throwable.isAccountReauthFailure(): Boolean {
+    var t: Throwable? = this
+    while (t != null) {
+        if (t is com.google.android.gms.common.api.ApiException && t.statusCode == 16) return true
+        if (t.message?.contains("Account reauth failed", ignoreCase = true) == true) return true
+        t = t.cause
+    }
+    return false
+}
+
 class AuthSessionManager(
     private val appContext: Context,
     private val preferencesStore: PreferencesStore
@@ -189,8 +206,13 @@ class AuthSessionManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("Auth", "Google Sign-In failed", e)
-            Result.failure(e)
+            if (e.isAccountReauthFailure()) {
+                Log.w("Auth", "Google Sign-In reauth failed (check SHA-1 registration): ${e.message}")
+                Result.failure(AuthReauthFailedException())
+            } else {
+                Log.e("Auth", "Google Sign-In failed", e)
+                Result.failure(e)
+            }
         }
     }
 
