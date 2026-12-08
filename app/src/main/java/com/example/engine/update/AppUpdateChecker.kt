@@ -87,8 +87,9 @@ class AppUpdateChecker(private val appContext: Context) {
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                val source = response.body?.byteStream() ?: throw IOException("Empty body")
-                val total = response.body.contentLength()
+                val body = response.body ?: throw IOException("Empty body")
+                val source = body.byteStream()
+                val total = body.contentLength()
                     .takeIf { it > 0 } ?: update.apkSizeBytes.takeIf { it > 0 } ?: -1L
                 var downloaded = 0L
                 var lastPercent = -1
