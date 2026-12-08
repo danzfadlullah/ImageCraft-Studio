@@ -1,0 +1,216 @@
+package com.example.ui.viewmodel
+
+import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.PreferencesStore
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectRepository
+import com.example.engine.ai.AuthSessionManager
+import com.example.engine.ai.DeviceProfiler
+import com.example.engine.ai.ModelHubRepository
+import com.example.engine.image.LocalPromptImageEngine
+import com.example.engine.image.ProceduralArtStyle
+import com.example.model.CloudGeminiPath
+import com.example.model.DeviceCapabilityProfile
+import com.example.model.GoogleAccountSession
+import com.example.model.InstalledAiModel
+import com.example.model.StudioThemeStyle
+import com.example.model.ThemeBrightnessMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class HubCreationState(
+    val isCreating: Boolean = false,
+    val errorMessage: String? = null
+)
+
+class StudioHubViewModel(
+    private val appContext: Context,
+    private val projectRepository: ProjectRepository,
+    private val modelHubRepository: ModelHubRepository,
+    private val preferencesStore: PreferencesStore,
+    private val authSessionManager: AuthSessionManager
+) : ViewModel() {
+
+    val recentProjects: StateFlow<List<ProjectEntity>> = projectRepository.observeAllProjects()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeAiModel: StateFlow<InstalledAiModel?> = modelHubRepository.observeActiveModel()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val selectedLanguageTag: StateFlow<String> = preferencesStore.selectedLanguageTag
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val hasCompletedOnboarding: StateFlow<Boolean?> = preferencesStore.hasCompletedOnboarding
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val themeStyle: StateFlow<StudioThemeStyle> = preferencesStore.themeStyle
+        .stateIn(viewModelScope, SharingStarted.Eagerly, StudioThemeStyle.DARKROOM_STUDIO)
+
+    val brightnessMode: StateFlow<ThemeBrightnessMode> = preferencesStore.brightnessMode
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeBrightnessMode.SYSTEM)
+
+    val googleSession: StateFlow<GoogleAccountSession> = authSessionManager.sessionFlow
+
+    val personalApiKey: StateFlow<String> = authSessionManager.observePersonalApiKeyFlow()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    private val _deviceProfile = MutableStateFlow(DeviceProfiler.inspectDevice(appContext))
+    val deviceProfile: StateFlow<DeviceCapabilityProfile> = _deviceProfile.asStateFlow()
+
+    private val _creationState = MutableStateFlow(HubCreationState())
+    val creationState: StateFlow<HubCreationState> = _creationState.asStateFlow()
+
+    private val _authMessage = MutableStateFlow<String?>(null)
+    val authMessage: StateFlow<String?> = _authMessage.asStateFlow()
+
+    fun refreshDeviceProfile() {
+        _deviceProfile.value = DeviceProfiler.inspectDevice(appContext)
+    }
+
+    fun setThemeStyle(style: StudioThemeStyle) {
+        viewModelScope.launch {
+            preferencesStore.saveThemeStyle(style)
+        }
+    }
+
+    fun setBrightnessMode(mode: ThemeBrightnessMode) {
+        viewModelScope.launch {
+            preferencesStore.saveBrightnessMode(mode)
+        }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            preferencesStore.setOnboardingCompleted(true)
+        }
+    }
+
+    fun replayOnboarding() {
+        viewModelScope.launch {
+            preferencesStore.setOnboardingCompleted(false)
+        }
+    }
+
+    fun signInWithGoogle(activity: Activity) {
+        viewModelScope.launch {
+            val res = authSessionManager.signInInteractive(activity)
+            res.onFailure { err ->
+                _authMessage.value = err.localizedMessage ?: "Google Sign-In failed"
+            }.onSuccess {
+                _authMessage.value = null
+            }
+        }
+    }
+
+    fun signOutGoogle() {
+        viewModelScope.launch {
+            authSessionManager.signOut()
+        }
+    }
+
+    fun savePersonalGeminiKey(apiKey: String) {
+        viewModelScope.launch {
+            authSessionManager.savePersonalApiKey(apiKey)
+        }
+    }
+
+    fun selectCloudGeminiPath(path: CloudGeminiPath) {
+        viewModelScope.launch {
+            authSessionManager.selectCloudPath(path)
+        }
+    }
+
+    fun clearAuthMessage() {
+        _authMessage.value = null
+    }
+
+    fun openFromUri(uri: Uri, title: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            _creationState.value = HubCreationState(isCreating = true)
+            val doc = projectRepository.createProjectFromUri(uri, title)
+            if (doc != null) {
+                _creationState.value = HubCreationState(isCreating = false)
+                onCreated(doc.projectId)
+            } else {
+                _creationState.value = HubCreationState(
+                    isCreating = false,
+                    errorMessage = "Unable to decode selected image."
+                )
+            }
+        }
+    }
+
+    fun openFromSample(drawableResId: Int, title: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            _creationState.value = HubCreationState(isCreating = true)
+            val doc = projectRepository.createProjectFromDrawable(drawableResId, title)
+            if (doc != null) {
+                _creationState.value = HubCreationState(isCreating = false)
+                onCreated(doc.projectId)
+            } else {
+                _creationState.value = HubCreationState(
+                    isCreating = false,
+                    errorMessage = "Failed to load sample asset."
+                )
+            }
+        }
+    }
+
+    fun createBlankCanvas(title: String, width: Int, height: Int, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            _creationState.value = HubCreationState(isCreating = true)
+            val doc = projectRepository.createBlankProject(title = title, width = width, height = height)
+            _creationState.value = HubCreationState(isCreating = false)
+            onCreated(doc.projectId)
+        }
+    }
+
+    fun createFromPrompt(
+        prompt: String,
+        style: ProceduralArtStyle,
+        titlePrefix: String,
+        onCreated: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _creationState.value = HubCreationState(isCreating = true)
+            val bitmap = LocalPromptImageEngine.generateFromPrompt(prompt = prompt, styleOverride = style)
+            val title = "$titlePrefix: ${prompt.take(18).ifBlank { "AI" }}"
+            val doc = projectRepository.createProjectFromBitmap(bitmap, title)
+            bitmap.recycle()
+            _creationState.value = HubCreationState(isCreating = false)
+            onCreated(doc.projectId)
+        }
+    }
+
+    fun deleteProject(projectId: String) {
+        viewModelScope.launch {
+            projectRepository.deleteProject(projectId)
+        }
+    }
+
+    fun setLanguageTag(tag: String) {
+        viewModelScope.launch {
+            preferencesStore.saveSelectedLanguageTag(tag)
+            val locales = if (tag.isBlank()) {
+                LocaleListCompat.getEmptyLocaleList()
+            } else {
+                LocaleListCompat.forLanguageTags(tag)
+            }
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
+    }
+
+    fun clearError() {
+        _creationState.value = _creationState.value.copy(errorMessage = null)
+    }
+}

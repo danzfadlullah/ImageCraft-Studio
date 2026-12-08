@@ -1,0 +1,318 @@
+package com.example.ui.components
+
+import android.app.Activity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.model.CloudGeminiPath
+import com.example.model.GoogleAccountSession
+import com.example.model.StudioThemeStyle
+import com.example.model.ThemeBrightnessMode
+import com.example.ui.screens.findActivity
+import com.example.ui.theme.LocalStudioUiConfig
+
+@Composable
+fun StudioSettingsDialog(
+    selectedLanguageTag: String,
+    themeStyle: StudioThemeStyle,
+    brightnessMode: ThemeBrightnessMode,
+    googleSession: GoogleAccountSession,
+    personalApiKey: String,
+    onChangeLanguage: (String) -> Unit,
+    onChangeThemeStyle: (StudioThemeStyle) -> Unit,
+    onChangeBrightnessMode: (ThemeBrightnessMode) -> Unit,
+    onSignInGoogle: (Activity) -> Unit,
+    onSignOutGoogle: () -> Unit,
+    onSavePersonalKey: (String) -> Unit,
+    onSelectCloudPath: (CloudGeminiPath) -> Unit,
+    onReplayWizard: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val uiConfig = LocalStudioUiConfig.current
+    var apiKeyDraft by remember(personalApiKey) { mutableStateOf(personalApiKey) }
+
+    val langOptions = remember {
+        listOf(
+            "" to R.string.lang_system_default,
+            "in" to R.string.lang_indonesian,
+            "en" to R.string.lang_english,
+            "zh-CN" to R.string.lang_chinese,
+            "ja" to R.string.lang_japanese,
+            "ru" to R.string.lang_russian,
+            "es" to R.string.lang_spanish
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = stringResource(R.string.studio_settings_title),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Theme Style
+                item {
+                    Text(
+                        text = stringResource(R.string.theme_style_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val styles = listOf(
+                        StudioThemeStyle.DARKROOM_STUDIO to R.string.theme_darkroom,
+                        StudioThemeStyle.MATERIAL_DESIGN_3 to R.string.theme_material3,
+                        StudioThemeStyle.MINIMALIST_MONO to R.string.theme_minimalist,
+                        StudioThemeStyle.CLASSIC_WARM to R.string.theme_classic_warm
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        styles.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowItems.forEach { (style, labelRes) ->
+                                    FilterChip(
+                                        selected = themeStyle == style,
+                                        onClick = { onChangeThemeStyle(style) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(labelRes),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("settings_theme_${style.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Brightness Mode
+                item {
+                    Text(
+                        text = stringResource(R.string.brightness_mode_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            ThemeBrightnessMode.SYSTEM to R.string.mode_system,
+                            ThemeBrightnessMode.DARK to R.string.mode_dark,
+                            ThemeBrightnessMode.LIGHT to R.string.mode_light
+                        ).forEach { (mode, res) ->
+                            FilterChip(
+                                selected = brightnessMode == mode,
+                                onClick = { onChangeBrightnessMode(mode) },
+                                label = { Text(stringResource(res), maxLines = 1) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_brightness_${mode.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
+                // Language
+                item {
+                    Text(
+                        text = stringResource(R.string.language_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        langOptions.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                pair.forEach { (tag, res) ->
+                                    FilterChip(
+                                        selected = selectedLanguageTag == tag,
+                                        onClick = { onChangeLanguage(tag) },
+                                        label = { Text(stringResource(res), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
+                // Google Account & Personal Gemini API Key
+                item {
+                    Text(
+                        text = stringResource(R.string.google_cloud_section_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (!googleSession.isSignedIn) {
+                                Button(
+                                    onClick = { context.findActivity()?.let(onSignInGoogle) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("settings_google_signin_button")
+                                ) {
+                                    Icon(Icons.Default.AccountCircle, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(stringResource(R.string.action_sign_in_google))
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = uiConfig.successColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = googleSession.email.ifBlank { googleSession.displayName },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    TextButton(onClick = onSignOutGoogle) {
+                                        Text(stringResource(R.string.action_sign_out))
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = googleSession.selectedPath == CloudGeminiPath.FIREBASE_AI_LOGIC,
+                                        onClick = { onSelectCloudPath(CloudGeminiPath.FIREBASE_AI_LOGIC) },
+                                        label = { Text(stringResource(R.string.cloud_path_firebase), maxLines = 1) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    FilterChip(
+                                        selected = googleSession.selectedPath == CloudGeminiPath.PERSONAL_API_KEY,
+                                        onClick = { onSelectCloudPath(CloudGeminiPath.PERSONAL_API_KEY) },
+                                        label = { Text(stringResource(R.string.cloud_path_personal_key), maxLines = 1) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                OutlinedTextField(
+                                    value = apiKeyDraft,
+                                    onValueChange = { apiKeyDraft = it },
+                                    label = { Text(stringResource(R.string.personal_gemini_key_label)) },
+                                    leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedButton(
+                                    onClick = { onSavePersonalKey(apiKeyDraft) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.action_save_personal_key))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onReplayWizard()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("replay_wizard_button")
+                    ) {
+                        Icon(Icons.Default.Replay, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_replay_wizard))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        }
+    )
+}

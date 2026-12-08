@@ -1,0 +1,6 @@
+{
+  "name": "ImageCraft Studio",
+  "description": "Professional non-destructive multi-layer photo editor with masking, RGB curves, pro filters, offline ML Kit AI, and Hugging Face / external on-device LLM integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
