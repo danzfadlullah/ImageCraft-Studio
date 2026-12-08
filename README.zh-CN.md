@@ -104,8 +104,9 @@ Firebase/Google 登录功能还需要在 `app/google-services.json` 放置你 Fi
     Play 商店版本时再启用这三个机密。
 - **VirusTotal 扫描（仅供参考）** — 当设置了 `VIRUSTOTAL_API_KEY` 机密时，每个发布工件都会在
   创建 GitHub Release 前上传至 VirusTotal 扫描
-  （[scripts/virustotal_scan.py](scripts/virustotal_scan.py)），扫描结果连同每个文件在 VirusTotal
-  页面上的链接一起写入发布说明。检出结果仅作透明披露，**不会取消或阻止发布**。
+  （[scripts/virustotal_scan.py](scripts/virustotal_scan.py)），并将每个文件在 VirusTotal
+  页面上的链接写入发布说明（检出计数不在发布页面展示，仅保留在工作流日志中）。
+  检出结果仅作透明披露，**不会取消或阻止发布**。
   你可从 VirusTotal 账户页获取免费 API 密钥并添加为仓库机密。未配置密钥时扫描会跳过并给出
   警告，发布说明也会标注未扫描。
 

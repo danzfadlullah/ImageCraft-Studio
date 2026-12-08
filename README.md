@@ -120,8 +120,9 @@ The [`build.yml`](.github/workflows/build.yml) workflow:
 - **VirusTotal scan (informational)** — when the `VIRUSTOTAL_API_KEY` secret is
   set, every release artifact is uploaded to VirusTotal
   ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) before the GitHub
-  Release is created, and the scan results — with a link to each file's
-  VirusTotal page — are written into the release body. Detections are reported
+  Release is created, and a link to each file's VirusTotal page is written into
+  the release body (detection counts stay in the workflow log, not on the
+  release page). Detections are reported
   for transparency; they never block or cancel the release. Get a free API key
   from your VirusTotal account page and add it as a repository secret. Without
   the key, the scan is skipped with a warning and the release body is stamped

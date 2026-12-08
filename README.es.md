@@ -122,8 +122,9 @@ El workflow [`build.yml`](.github/workflows/build.yml):
 - **Escaneo con VirusTotal (informativo)** — cuando el secreto `VIRUSTOTAL_API_KEY` está
   configurado, cada artefacto de la release se sube a VirusTotal
   ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) antes de crear la GitHub
-  Release, y los resultados del escaneo — con un enlace a la página de VirusTotal de cada
-  archivo — se escriben en el cuerpo de la release. Las detecciones se informan por
+  Release, y un enlace a la página de VirusTotal de cada archivo se escribe en el cuerpo
+  de la release (los conteos de detección no aparecen en la página de la release; quedan
+  en el registro del workflow). Las detecciones se informan por
   transparencia; **nunca cancelan ni bloquean la release**. Obtén una clave API gratuita
   en la página de tu cuenta de VirusTotal y añádela como secreto del repositorio. Sin la
   clave, el escaneo se omite con una advertencia y el cuerpo de la release se marca como

@@ -116,8 +116,9 @@ Workflow [`build.yml`](.github/workflows/build.yml):
 - **Pindai VirusTotal (informasional)** — bila secret `VIRUSTOTAL_API_KEY` terisi,
   setiap artefak rilis diunggah ke VirusTotal
   ([scripts/virustotal_scan.py](scripts/virustotal_scan.py)) sebelum GitHub Release
-  dibuat, dan hasil pindaian — lengkap dengan link ke halaman VirusTotal tiap file —
-  ditulis ke body rilis. Deteksi dilaporkan apa adanya untuk transparansi; **tidak
+  dibuat, dan link ke halaman VirusTotal tiap file ditulis ke body rilis
+  (angka deteksi tidak ditampilkan di halaman rilis; tersimpan di log workflow).
+  Deteksi dilaporkan apa adanya untuk transparansi; **tidak
   pernah membatalkan atau memblokir rilis**. Ambil API key gratis dari halaman akun
   VirusTotal-mu dan tambahkan sebagai repository secret. Tanpa key, pindai dilewati
   dengan peringatan dan body rilis ditandai belum dipindai.

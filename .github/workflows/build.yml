@@ -186,12 +186,11 @@ jobs:
             printf '%s\n' "ImageCraft Studio ${{ github.ref_name }} — CI-built APK (debug-signed) because no keystore secret is configured on this repository yet." "" "This is not an upload-key-signed release APK. For a Play-Store-ready release, add the KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets (see README, CI/CD & releases), then push a new tag." > release-body.md
           fi
           if [ "$VT_CONFIGURED" = "true" ] && [ -f vt-scan-report.json ]; then
-            printf '%s\n' "" "VirusTotal scan results for this release (informational — detections do not block publishing):" >> release-body.md
+            printf '%s\n' "" "VirusTotal:" >> release-body.md
             python3 - <<'PY' >> release-body.md
           import json
           for r in json.load(open("vt-scan-report.json")):
-              s = r["stats"]
-              print(f"- {r['file']}: malicious={s.get('malicious', 0)}, suspicious={s.get('suspicious', 0)}, harmless={s.get('harmless', 0)}, undetected={s.get('undetected', 0)} — {r.get('virustotal_url', '')}")
+              print(f"- {r['file']}: {r.get('virustotal_url', '')}")
           PY
           elif [ "$VT_CONFIGURED" = "true" ]; then
             printf '%s\n' "" "WARNING: the VirusTotal scan could not be completed for this release (see the workflow run log); published unscanned." >> release-body.md
