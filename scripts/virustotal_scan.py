@@ -161,15 +161,26 @@ def fetch_existing_report(sha256):
 
 def wait_for_analysis(analysis_id):
     deadline = time.time() + TIMEOUT
+    interval = float(POLL_INTERVAL)
     while True:
-        data = api_request("GET", f"{API_BASE}/analyses/{analysis_id}")["data"]
-        attrs = data.get("attributes", {})
+        try:
+            data = api_request("GET", f"{API_BASE}/analyses/{analysis_id}")["data"]
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or time.time() > deadline:
+                raise
+            retry_after = float(e.headers.get("Retry-After", interval)) if e.headers else interval
+            wait_s = max(interval, min(retry_after, 120.0))
+            print(f"  ...rate limited (429), waiting {wait_s:.0f}s")
+            time.sleep(wait_s)
+            continue
+        attrs = data.get("attributes", {}) if isinstance(data, dict) else {}
         if attrs.get("status") == "completed":
             return attrs.get("stats", {}), attrs.get("results", {})
         if time.time() > deadline:
             raise TimeoutError(f"analysis {analysis_id} not completed within {TIMEOUT}s (status={attrs.get('status')})")
-        print(f"  ...{attrs.get('status')}, polling again in {POLL_INTERVAL}s")
-        time.sleep(POLL_INTERVAL)
+        print(f"  ...{attrs.get('status')}, polling again in {interval:.0f}s")
+        time.sleep(interval)
+        interval = min(interval * 1.5, 60.0)  # back off: fewer requests, negligible latency cost
 
 
 def is_generic(result):
