@@ -27,6 +27,8 @@ import com.example.model.GoogleAccountSession
 import com.example.model.InstalledAiModel
 import com.example.model.StudioThemeStyle
 import com.example.model.ThemeBrightnessMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +83,14 @@ class StudioHubViewModel(
 
     private val _creationState = MutableStateFlow(HubCreationState())
     val creationState: StateFlow<HubCreationState> = _creationState.asStateFlow()
+
+    private var creationJob: Job? = null
+
+    fun cancelCreation() {
+        creationJob?.cancel()
+        creationJob = null
+        _creationState.value = HubCreationState(isCreating = false)
+    }
 
     private val _authMessage = MutableStateFlow<String?>(null)
     val authMessage: StateFlow<String?> = _authMessage.asStateFlow()
@@ -305,10 +315,11 @@ class StudioHubViewModel(
         titlePrefix: String,
         onCreated: (String) -> Unit
     ) {
-        viewModelScope.launch {
+        creationJob = viewModelScope.launch {
             _creationState.value = HubCreationState(isCreating = true)
             runCatching { embeddedDiffusionServer.generateTextToImage(prompt) }
                 .recoverCatching { err ->
+                    if (err is CancellationException) throw err
                     // Hybrid fallback: no on-device SD model -> Cloud Gemini.
                     val session = authSessionManager.sessionFlow.value
                     if (!session.isSignedIn) throw err

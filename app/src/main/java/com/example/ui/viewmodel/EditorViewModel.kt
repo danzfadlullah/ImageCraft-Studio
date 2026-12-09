@@ -126,6 +126,13 @@ class EditorViewModel(
     private val maskHistory = mutableMapOf<Long, Map<String, Bitmap>>()
     private var maskVersionCounter = 1L
     private var renderJob: Job? = null
+    private var aiJob: Job? = null
+
+    fun cancelAiGeneration() {
+        aiJob?.cancel()
+        aiJob = null
+        _uiState.update { it.copy(isProcessingAi = false, processingLabel = null) }
+    }
     private var loadedProjectId: String? = null
 
     fun loadProject(projectId: String) {
@@ -673,7 +680,7 @@ class EditorViewModel(
             return
         }
 
-        viewModelScope.launch {
+        aiJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessingAi = true, processingLabel = processingStatusLabel) }
             try {
                 val cloudPath = when {

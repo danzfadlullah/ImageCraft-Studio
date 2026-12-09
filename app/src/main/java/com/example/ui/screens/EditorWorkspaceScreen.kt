@@ -436,6 +436,9 @@ fun EditorWorkspaceScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            TextButton(onClick = { viewModel.cancelAiGeneration() }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
                         }
                     }
                 }

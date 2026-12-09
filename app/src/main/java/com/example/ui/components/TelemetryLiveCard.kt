@@ -45,7 +45,7 @@ fun TelemetryLiveCard(modifier: Modifier = Modifier) {
         topParts.add(
             stringResource(
                 R.string.telemetry_live_speed_format,
-                String.format(Locale.US, "%.1f", live.stepsPerSecond)
+                String.format(Locale.US, "%.2f", live.stepsPerSecond)
             )
         )
     }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.GpuDelegateFactory
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -148,15 +149,26 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
         return loaded
     }
 
-    suspend fun generate(prompt: String, numSteps: Int = 20): Result<Bitmap> =
+    suspend fun generate(prompt: String, numSteps: Int = 16): Result<Bitmap> =
         withContext(Dispatchers.Default) {
             runCatching {
                 require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
                 TelemetryMonitor.onGenerationStarted(prompt, totalSteps = numSteps)
                 val tok = getTokenizer()
-                val options = Interpreter.Options().setNumThreads(4)
+                val options = Interpreter.Options()
+                    .setNumThreads(Runtime.getRuntime().availableProcessors())
                 val textInterpreter = Interpreter(File(modelsDir, TEXT_ENCODER_FILE), options)
-                val diffusionInterpreter = Interpreter(File(modelsDir, DIFFUSION_FILE), options)
+                val diffusionInterpreter = runCatching {
+                    val gpuOptions = Interpreter.Options()
+                        .addDelegate(
+                            GpuDelegateFactory().createDelegate(
+                                GpuDelegateFactory.Options().setIsPrecisionLossAllowed(true)
+                            )
+                        )
+                    Interpreter(File(modelsDir, DIFFUSION_FILE), gpuOptions)
+                }.onFailure {
+                    AppLogger.w(TAG, "GPU delegate unavailable, using CPU diffusion: ${it.message}")
+                }.getOrElse { Interpreter(File(modelsDir, DIFFUSION_FILE), options) }
                 val decoderInterpreter = Interpreter(File(modelsDir, DECODER_FILE), options)
                 try {
                     AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)})")

@@ -123,7 +123,8 @@ fun StudioHubScreen(
     onHudMetricToggle: (String, Boolean) -> Unit,
     onHudPositionChange: (com.example.engine.ai.HudPosition) -> Unit,
     onHudVisibilityChange: (com.example.engine.ai.HudVisibility) -> Unit,
-    onClearUpdateMessage: () -> Unit
+    onClearUpdateMessage: () -> Unit,
+    onCancelCreation: () -> Unit
 ) {
     var showPromptDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -515,6 +516,9 @@ fun StudioHubScreen(
                         TelemetryLiveCard(
                             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
                         )
+                        TextButton(onClick = onCancelCreation) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
                     }
                 }
             }

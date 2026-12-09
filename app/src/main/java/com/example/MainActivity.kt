@@ -178,7 +178,8 @@ class MainActivity : AppCompatActivity() {
                                     onHudPresetChange = { rootHubVm.setHudPreset(it) },
                                     onHudMetricToggle = { metric, enabled -> rootHubVm.setHudMetric(metric, enabled) },
                                     onHudPositionChange = { rootHubVm.setHudPosition(it) },
-                                    onHudVisibilityChange = { rootHubVm.setHudVisibility(it) }
+                                    onHudVisibilityChange = { rootHubVm.setHudVisibility(it) },
+                                    onCancelCreation = { rootHubVm.cancelCreation() }
                                 )
                             }
 
