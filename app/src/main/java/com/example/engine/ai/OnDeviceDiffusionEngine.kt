@@ -227,7 +227,7 @@ class OnDeviceDiffusionEngine(
                     "Free up memory or choose GPU/CPU backend in Settings."
             )
         }
-        val available = runCatching { env.availableAccelerators }.getOrDefault(emptySet())
+        val available = runCatching { env.getAvailableAccelerators() }.getOrDefault(emptySet())
         val chosen = accelerators.filter { it in available }.toSet()
         val effective = if (chosen.isEmpty()) setOf(Accelerator.CPU) else chosen
         AppLogger.i(TAG, "compiling ${file.name} strict with $effective")

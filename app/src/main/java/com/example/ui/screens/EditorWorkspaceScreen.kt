@@ -74,7 +74,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.roundToIntOffset
+import kotlin.math.roundToInt
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -470,7 +470,7 @@ fun EditorWorkspaceScreen(
                         detectDragGestures(
                             onDrag = { change, dragAmount ->
                                 change.consume()
-                                hudOffset += dragAmount.roundToIntOffset()
+                                hudOffset += IntOffset(dragAmount.x.roundToInt(), dragAmount.y.roundToInt())
                             },
                             onDragEnd = {
                                 val container = hudContainerSize
