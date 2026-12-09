@@ -1,5 +1,6 @@
 package com.example.engine.ai
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
@@ -201,9 +202,10 @@ class OnDeviceDiffusionEngine(
             GenerationBackend.NPU ->
                 if (npuAllowed) setOf(Accelerator.NPU, Accelerator.GPU, Accelerator.CPU)
                 else setOf(Accelerator.GPU, Accelerator.CPU)
-            GenerationBackend.AUTO ->
-                if (npuAllowed) setOf(Accelerator.NPU, Accelerator.GPU, Accelerator.CPU)
-                else setOf(Accelerator.GPU, Accelerator.CPU)
+            // Auto intentionally skips NPU: JIT-compiling the large dynamic
+            // UNet on the NPU spikes memory (compiler workspace) and OOMs on
+            // 7-8 GB devices. Explicit NPU backend remains available.
+            GenerationBackend.AUTO -> setOf(Accelerator.GPU, Accelerator.CPU)
         }
     }
 
@@ -225,8 +227,20 @@ class OnDeviceDiffusionEngine(
         if (Accelerator.GPU in accelerators) {
             attempts += setOf(Accelerator.CPU)
         }
+        val freeBytes = freeRamBytes()
+        val usableAttempts = if (freeBytes < 3_000_000_000L) {
+            AppLogger.w(
+                TAG,
+                "low free RAM (${freeBytes / 1_000_000} MB); skipping NPU compilation attempts"
+            )
+            attempts.filterNot { Accelerator.NPU in it }
+        } else {
+            attempts
+        }
+        val effectiveAttempts =
+            if (usableAttempts.isEmpty()) listOf(setOf(Accelerator.CPU)) else usableAttempts
         var lastError: Throwable? = null
-        for (attempt in attempts.distinct()) {
+        for (attempt in effectiveAttempts.distinct()) {
             try {
                 val model = CompiledModel.create(
                     file.absolutePath,
@@ -235,13 +249,20 @@ class OnDeviceDiffusionEngine(
                 )
                 AppLogger.i(TAG, "compiled ${file.name} with $attempt")
                 return model
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 lastError = e
                 AppLogger.w(TAG, "compile failed with $attempt for ${file.name}: ${e.message}")
             }
         }
         throw lastError ?: IllegalStateException("Failed to compile ${file.name}")
     }
+
+    private fun freeRamBytes(): Long = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(info)
+        info.availMem
+    }.getOrDefault(Long.MAX_VALUE)
 
     private class CompiledRunner(
         private val model: CompiledModel
@@ -317,16 +338,10 @@ class OnDeviceDiffusionEngine(
                         env
                     )
                 )
-                val decoderRunner = CompiledRunner(
-                    createCompiledWithFallback(
-                        File(modelsDir, DECODER_FILE),
-                        setOf(Accelerator.CPU),
-                        env
-                    )
-                )
                 try {
                     val contextEmbedding = encodeText(textRunner, tok, prompt)
                     val unconditionalEmbedding = encodeText(textRunner, tok, "")
+                    textRunner.close()
                     val rng = Random(prompt.hashCode().toLong())
                     var latent = FloatArray(LATENT_COUNT) { rng.nextGaussian().toFloat() }
 
@@ -360,15 +375,19 @@ class OnDeviceDiffusionEngine(
                         }
                     }
 
-                    val decoded = decoderRunner.run(listOf(latent))
+                    val decoded = CompiledRunner(
+                        createCompiledWithFallback(
+                            File(modelsDir, DECODER_FILE),
+                            setOf(Accelerator.CPU),
+                            env
+                        )
+                    ).use { runner -> runner.run(listOf(latent)) }
                     val bitmap = decodedToBitmap(decoded)
                     TelemetryMonitor.onGenerationFinished()
                     AppLogger.i(TAG, "on-device SD generation done ${bitmap.width}x${bitmap.height}")
                     bitmap
                 } finally {
-                    textRunner.close()
                     diffusionRunner.close()
-                    decoderRunner.close()
                 }
             } finally {
                 runCatching { env.close() }
@@ -472,11 +491,6 @@ class OnDeviceDiffusionEngine(
                         File(modelsDir, TEXT_ENCODER_FIXED_FILE), setOf(Accelerator.CPU), env
                     )
                 )
-                val decoderRunner = CompiledRunner(
-                    createCompiledWithFallback(
-                        File(modelsDir, DECODER_FIXED_FILE), setOf(Accelerator.CPU), env
-                    )
-                )
                 val firstModel = createCompiledWithFallback(
                     File(modelsDir, DIFFUSION_FIRST_FIXED_FILE), accelerators, env
                 )
@@ -495,6 +509,7 @@ class OnDeviceDiffusionEngine(
                     val batchTokens = condTokens + uncondTokens
                     val positions = IntArray(2 * ClipBpeTokenizer.MAX_LENGTH) { it % ClipBpeTokenizer.MAX_LENGTH }
                     val ctxBatch = textRunner.run(listOf(batchTokens, positions))
+                    textRunner.close()
 
                     val rng = Random(prompt.hashCode().toLong())
                     var latent = FloatArray(LATENT_COUNT) { rng.nextGaussian().toFloat() }
@@ -552,7 +567,11 @@ class OnDeviceDiffusionEngine(
                         latent.copyInto(it, 0)
                         latent.copyInto(it, LATENT_COUNT)
                     }
-                    val decoded = decoderRunner.run(listOf(finalBatch))
+                    val decoded = CompiledRunner(
+                        createCompiledWithFallback(
+                            File(modelsDir, DECODER_FIXED_FILE), setOf(Accelerator.CPU), env
+                        )
+                    ).use { runner -> runner.run(listOf(finalBatch)) }
                     val firstImage = decoded.copyOfRange(0, IMAGE_SIZE * IMAGE_SIZE * 3)
                     val bitmap = decodedToBitmap(firstImage)
                     TelemetryMonitor.onGenerationFinished()
@@ -567,8 +586,7 @@ class OnDeviceDiffusionEngine(
                     secondOutBuffers.forEach { runCatching { it.close() } }
                     runCatching { firstModel.close() }
                     runCatching { secondModel.close() }
-                    textRunner.close()
-                    decoderRunner.close()
+                    // text/decoder runners are closed at their use sites above
                 }
             } finally {
                 runCatching { env.close() }
