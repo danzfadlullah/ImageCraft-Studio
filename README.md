@@ -40,17 +40,28 @@ reorder, and revisit.
   Teal & Orange, Kodak Warm, Fuji Velvet, Matte Editorial, and Monochrome Noir —
   including presets of your own.
 - **Transform** — crop with free/1:1/4:5/3:4/16:9 ratios, flip horizontally/vertically, rotate.
-- **Offline by default, AI on-device**
-  - Remove backgrounds with ML Kit selfie segmentation.
-  - One-tap enhance, local retouching, and a built-in procedural prompt-to-image engine.
-  - **AI Model Hub** — discover and install models from Hugging Face, import local model
-    files (`.litertlm`, `.task`, `.gguf`), or connect your own local server
-    (Ollama / llama.cpp, SD WebUI / ComfyUI). Models are checked against your device's
-    RAM, ABI, and storage before use.
-  - On-device 2x/4x AI upscaling, with a before/after comparison slider.
-- **Optional cloud AI (never required)** — sign in with Google to use Firebase AI, or
-  save your own Gemini API key per account (stored privately on-device). Without signing
-  in, every offline tool keeps working in full.
+- **Hybrid offline/online AI**
+  - Remove backgrounds with ML Kit selfie segmentation (used for masks).
+  - One-tap enhance and local retouching (clothes/hair) run instantly on-device.
+  - **On-device Stable Diffusion** — download the curated SD 1.5 TFLite set (~1 GB) from
+    the Model Hub's Image tab and generate images locally with LiteRT (MediaTek/Qualcomm
+    NPU, GPU, or CPU — chosen automatically per device).
+  - **Embedded SD server** — a loopback-only SD-compatible server runs inside the app,
+    so prompt generation works with no external host.
+  - **External SD servers** — connect your own SD WebUI / ComfyUI (LAN or USB) for neural
+    inpainting and higher-fidelity generation.
+  - **AI Model Hub (diffusion only)** — curated image models matched to your device,
+    plus free Hugging Face browsing. Models are checked against your device's RAM, ABI,
+    and storage before use.
+  - On-device 2x/4x AI upscaling.
+- **Hybrid cloud fallback** — when the device or downloaded model can't run generation
+  locally, a signed-in session routes it to Cloud Gemini automatically. Signing in is
+  always optional; offline tools keep working without it.
+- **Live telemetry HUD + developer logs** — steps/sec, CPU, RAM, and GPU/thermal while
+  generating (customizable presets, metrics, and position), plus a log panel in Settings.
+- **In-app updates** — checks GitHub Releases on start (at most once a day) and when you
+  return to the app, shows the changelog, and downloads the right per-ABI APK. You can
+  also check manually in Settings.
 - **Full-resolution export** to `Pictures/ImageCraft Studio` as PNG or JPEG.
 - **6 languages** — English, Bahasa Indonesia, 中文 (简体), Русский, 日本語, Español.
 - **4 interface styles × light/dark** — the default is *Senja Studio* (warm paper &
@@ -93,6 +104,9 @@ A release build needs your own upload keystore (`KEYSTORE_PATH`, `STORE_PASSWORD
 ./gradlew :app:assembleRelease     # signed release APK
 ```
 
+Release builds are split per ABI (`app-arm64-v8a-release.apk`,
+`app-armeabi-v7a-release.apk`), so each device only downloads the libraries it needs.
+
 Without a keystore the release build fails on purpose, so no unsigned or
 un-updatable release can ever slip out by accident.
 
@@ -103,6 +117,8 @@ builds and runs fully offline — sign-in simply stays unavailable.
 ## Privacy & offline mode
 
 - The default mode is **100% offline**: no account, no photo uploads, no telemetry.
+- The embedded SD server binds loopback only (`127.0.0.1`) and serves the app itself;
+  the telemetry HUD/logs stay on-device in Settings.
   The `INTERNET` permission is only used by optional features — downloading models from
   Hugging Face or URLs you choose, and cloud AI if you sign in.
 - Hugging Face tokens and personal Gemini API keys are stored **on this device only**,
@@ -117,7 +133,8 @@ app/src/main/java/com/example/
 ├── ui/components     canvas, curves, layer/mask, adjust/AI panels
 ├── ui/theme          4 interface styles × light/dark (default: Senja Studio)
 ├── engine/image      layer compositor, curves/LUT, enhancer, upscaler, bg remover
-├── engine/ai         model hub, local LLM runner, local-diffusion & cloud clients
+├── engine/ai         diffusion model hub, embedded SD server, LiteRT engine, cloud clients
+├── engine/update     in-app update checker (GitHub Releases)
 ├── data/local        Room (projects) + DataStore (preferences)
 └── di                AppContainer (manual dependency assembly)
 ```

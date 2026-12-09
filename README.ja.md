@@ -38,17 +38,23 @@ ImageCraft Studio は **デバイス上で完全にオフライン** で使え�
   色温度、色かぶり、明瞭度、ビネット。Cinematic Teal & Orange、Kodak Warm、Fuji Velvet、
   Matte Editorial、Monochrome Noir などのプリセットに加え、自分のプリセットも保存できます。
 - **変換** — 自由/1:1/4:5/3:4/16:9 の比率でクロップ、水平・垂直フリップ、回転。
-- **既定はオフライン、オンデバイス AI**
-  - ML Kit のセルフィーセグメンテーションで背景を除去。
-  - ワンタップ補正、ローカルレタッチ、同梱の手続き型プロンプト・トゥ・イメージエンジン。
-  - **AI モデルハブ** — Hugging Face からモデルを検索・インストールしたり、ローカル
-    モデルファイル（`.litertlm`、`.task`、`.gguf`）をインポートしたり、自分のローカル
-    サーバー（Ollama / llama.cpp、SD WebUI / ComfyUI）に接続したりできます。使用前に
-    RAM・ABI・空き容量との適合性をチェックします。
-  - デバイス上での AI アップスケール 2x/4x（ビフォア・アフター比較スライダー付き）。
-- **任意のクラウド AI（必須ではありません）** — Google でサインインして Firebase AI を使うか、
-  アカウントごとに自分の Gemini API キーを保存できます（デバイス上に非公開で保存）。
-  サインインしなくても、オフライン機能はすべて完全動作します。
+- **ハイブリッド オフライン/オンライン AI**
+  - ML Kit のセルフィーセグメンテーションで背景を除去（マスク生成に使用）。
+  - ワンタップ補正とローカルレタッチ（服/髪）はデバイス上で瞬時に動作します。
+  - **オンデバイス Stable Diffusion** — Image タブから厳選 SD 1.5 TFLite セット（約 1 GB）を
+    ダウンロードし、LiteRT でローカル生成します（MediaTek/Qualcomm NPU、GPU、CPU を自動選択）。
+  - **埋め込み SD サーバー** — SD 互換のループバック専用サーバーがアプリ内に常駐し、
+    外部ホストなしでプロンプト生成ができます。
+  - **外部 SD サーバー** — 自分の SD WebUI / ComfyUI（LAN/USB）を接続してニューラルインペインティング。
+  - **AI モデルハブ（拡散モデル専用）** — 端末に合わせた厳選画像モデル。Hugging Face の自由検索も可能。
+    使用前に RAM・ABI・空き容量との適合性をチェックします。
+  - デバイス上での AI アップスケール 2x/4x。
+- **ハイブリッド クラウドフォールバック** — 端末やダウンロード済みモデルでローカル生成できない場合、
+  サインイン済みセッションは自動で Cloud Gemini に切り替えます。サインインは常に任意です。
+- **ライブ テレメトリ HUD + 開発者ログ** — 生成中の step/秒、CPU、RAM、GPU/熱（プリセット・指標・位置をカスタム可能）、
+  設定内のログパネル。
+- **アプリ内アップデート** — 起動時（1 日 1 回まで）と復帰時に GitHub Release を確認し、
+  changelog を表示して ABI に合った APK をダウンロードします。設定から手動確認も可能です。
 - **フル解像度書き出し** — PNG または JPEG で `Pictures/ImageCraft Studio` へ。
 - **6 言語** — English、Bahasa Indonesia、中文 (简体)、Русский、日本語、Español。
 - **4 つのインターフェース × ライト/ダーク** — 既定は *Studio Senja*（温かみのある紙と
@@ -114,7 +120,8 @@ app/src/main/java/com/example/
 ├── ui/components     canvas, curves, layer/mask, adjust/AI panels
 ├── ui/theme          4 つのインターフェース × ライト/ダーク（既定: Studio Senja）
 ├── engine/image      レイヤーコンポジター、カーブ/LUT、補正、アップスケーラー、背景除去
-├── engine/ai         モデルハブ、ローカル LLM ランナー、ローカル拡散 & クラウドクライアント
+├── engine/ai         拡散モデルハブ、埋め込み SD サーバー、LiteRT エンジン、クラウドクライアント
+├── engine/update     アプリ内アップデートチェッカー（GitHub Releases）
 ├── data/local        Room（プロジェクト）+ DataStore（設定）
 └── di                AppContainer（手動 DI）
 ```

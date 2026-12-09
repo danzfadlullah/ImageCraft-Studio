@@ -41,17 +41,25 @@ reordenar y revisar.
   Fuji Velvet, Matte Editorial y Monochrome Noir, incluidos los tuyos propios.
 - **Transformación** — recorte con proporciones libre/1:1/4:5/3:4/16:9, volteo horizontal/
   vertical y rotación.
-- **Sin conexión por defecto, IA en el dispositivo**
-  - Elimina fondos con segmentación selfie de ML Kit.
-  - Mejora de fotos con 1 toque, retoque local y un motor propio de texto a imagen procedural.
-  - **Centro de modelos de IA** — descubre e instala modelos de Hugging Face, importa
-    archivos de modelo locales (`.litertlm`, `.task`, `.gguf`) o conecta tu propio servidor
-    local (Ollama / llama.cpp, SD WebUI / ComfyUI). Los modelos se comprueban contra la RAM,
-    la ABI y el espacio de tu dispositivo antes de usarse.
-  - Escalado por IA en el dispositivo 2x/4x, con deslizador de comparación antes/después.
-- **IA en la nube opcional (nunca obligatoria)** — inicia sesión con Google para usar
-  Firebase AI, o guarda tu propia clave API de Gemini por cuenta (guardada en privado en el
-  dispositivo). Sin iniciar sesión, todas las herramientas sin conexión siguen funcionando.
+- **IA híbrida sin conexión/con nube**
+  - Elimina fondos con segmentación selfie de ML Kit (para máscaras).
+  - Mejora con 1 toque y retoque local (ropa/pelo) instantáneos en el dispositivo.
+  - **Stable Diffusion en el dispositivo** — descarga el conjunto SD 1.5 TFLite curado (~1 GB)
+    desde la pestaña Imagen del Centro de modelos y genera imágenes localmente con LiteRT
+    (NPU MediaTek/Qualcomm, GPU o CPU, elegido automáticamente por dispositivo).
+  - **Servidor SD integrado** — un servidor compatible con SD solo-loopback corre dentro de la
+    app, así que la generación por prompt funciona sin host externo.
+  - **Servidores SD externos** — conecta tu SD WebUI / ComfyUI (LAN o USB) para inpainting neural.
+  - **Centro de modelos (solo difusión)** — modelos de imagen curados según tu dispositivo, más
+    navegación libre en Hugging Face, comprobados contra RAM, ABI y espacio antes de usarse.
+  - Escalado por IA en el dispositivo 2x/4x.
+- **Reserva en la nube híbrida** — si el dispositivo o el modelo descargado no pueden generar
+  localmente, una sesión iniciada lo dirige automáticamente a Cloud Gemini. Iniciar sesión es
+  siempre opcional; sin sesión, las herramientas sin conexión siguen funcionando.
+- **HUD de telemetría en vivo + registros** — pasos/s, CPU, RAM y GPU/térmico durante la
+  generación (presets, métricas y posición personalizables), más un panel de registros.
+- **Actualizaciones dentro de la app** — busca releases en GitHub al iniciar (máx. una vez al
+  día) y al volver a la app, muestra el changelog y descarga el APK por ABI correcto.
 - **Exportación a resolución completa** en `Pictures/ImageCraft Studio` como PNG o JPEG.
 - **6 idiomas** — English, Bahasa Indonesia, 中文 (简体), Русский, 日本語, Español.
 - **4 estilos de interfaz × claro/oscuro** — el predeterminado es *Senja Studio* (papel
@@ -120,7 +128,8 @@ app/src/main/java/com/example/
 ├── ui/components     canvas, curves, layer/mask, adjust/AI panels
 ├── ui/theme          4 estilos de interfaz × claro/oscuro (predeterminado: Senja Studio)
 ├── engine/image      compositor de capas, curvas/LUT, mejora, escalado, quitar fondo
-├── engine/ai         centro de modelos, ejecutor LLM local, clientes de difusión local y nube
+├── engine/ai         centro de modelos de difusión, servidor SD integrado, motor LiteRT, clientes en la nube
+├── engine/update     comprobación de actualizaciones (GitHub Releases)
 ├── data/local        Room (proyectos) + DataStore (preferencias)
 └── di                AppContainer (ensamblaje manual de dependencias)
 ```

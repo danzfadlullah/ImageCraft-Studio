@@ -35,15 +35,22 @@ ImageCraft Studio 是一款 Android 照片编辑应用，可在**设备上完全
   预设含 Cinematic Teal & Orange、Kodak Warm、Fuji Velvet、Matte Editorial、Monochrome Noir，
   也可保存你自己的预设。
 - **变换** — 自由/1:1/4:5/3:4/16:9 比例裁剪、水平/垂直翻转、旋转。
-- **默认离线，端侧 AI**
-  - ML Kit 自拍分割实现背景移除。
-  - 一键增强、本地润饰与内置的程序化提示生图引擎。
-  - **AI 模型中心** — 从 Hugging Face 搜索安装模型，导入本地模型文件
-    （`.litertlm`、`.task`、`.gguf`），或连接你自己的本地服务器
-    （Ollama / llama.cpp、SD WebUI / ComfyUI）。使用前会按设备的内存、ABI 与空间做适配检查。
-  - 设备端 2x/4x AI 超分，并带前后对比滑杆。
-- **可选云端 AI（非必需）** — 使用 Google 登录 Firebase AI，或按账号保存你自己的 Gemini API 密钥
-  （仅私密保存在本机）。不登录时，所有离线工具依然完整可用。
+- **混合离线/在线 AI**
+  - ML Kit 自拍分割实现背景移除（用于蒙版）。
+  - 一键增强与本地润饰（衣物/头发）在设备上即时完成。
+  - **设备端 Stable Diffusion** — 从模型中心的“图像”标签页下载精选 SD 1.5 TFLite 套件（约 1 GB），
+    用 LiteRT 在本地生成（按设备自动选择 MediaTek/高通 NPU、GPU 或 CPU）。
+  - **内置 SD 服务器** — 应用内部运行仅限环回地址的 SD 兼容服务器，无需外部主机即可提示生图。
+  - **外部 SD 服务器** — 连接你自己的 SD WebUI / ComfyUI（局域网/USB）进行神经修复与更高质量生成。
+  - **AI 模型中心（仅扩散模型）** — 按设备精选的图像模型，也可在 Hugging Face 自由浏览；
+    使用前会按设备的内存、ABI 与空间做适配检查。
+  - 设备端 2x/4x AI 超分。
+- **混合云端回退** — 若设备或已下载模型无法本地生成，已登录会话会自动改走 Cloud Gemini。
+  登录始终可选；不登录时离线工具依然完整可用。
+- **实时遥测 HUD + 开发者日志** — 生成中的步数/秒、CPU、内存与 GPU/温度（预设、指标与位置可自定义），
+  以及设置中的日志面板。
+- **应用内更新** — 启动时（每天至多一次）及回到应用时检查 GitHub 发布，展示更新日志，
+  并下载匹配 ABI 的 APK；也可在设置中手动检查。
 - **全分辨率导出** 为 PNG 或 JPEG，保存至 `Pictures/ImageCraft Studio`。
 - **6 种语言** — English、Bahasa Indonesia、中文（简体）、Русский、日本語、Español。
 - **4 种界面风格 × 浅色/深色** — 默认 *Studio Senja*（暖纸色与陶土色），另有 Material Design 3
@@ -103,7 +110,8 @@ app/src/main/java/com/example/
 ├── ui/components     canvas, curves, layer/mask, adjust/AI panels
 ├── ui/theme          4 种界面风格 × 浅色/深色（默认：Studio Senja）
 ├── engine/image      图层合成器、曲线/LUT、增强、超分、背景移除
-├── engine/ai         模型中心、本地 LLM 运行器、本地扩散与云端客户端
+├── engine/ai         扩散模型中心、内置 SD 服务器、LiteRT 引擎、云端客户端
+├── engine/update     应用内更新检查（GitHub Releases）
 ├── data/local        Room（项目）+ DataStore（偏好）
 └── di                AppContainer（手动依赖组装）
 ```

@@ -38,17 +38,28 @@ tersimpan sebagai layer yang bisa dihidupkan/dimatikan, di-masking, dan diurutka
   warmth, tint, clarity, vignette; preset filter seperti Cinematic Teal & Orange,
   Kodak Warm, Fuji Velvet, Matte Editorial, dan Monochrome Noir — termasuk preset buatanmu sendiri.
 - **Transformasi** — crop dengan rasio bebas/1:1/4:5/3:4/16:9, flip horizontal/vertikal, rotasi.
-- **Offline secara bawaan, AI di perangkat**
-  - Hapus latar belakang dengan segmentasi selfie ML Kit.
-  - Sempurnakan foto dalam 1 ketuk, retouch lokal, dan mesin prompt-to-image prosedural bawaan.
-  - **AI Model Hub** — temukan dan pasang model dari Hugging Face, impor file model lokal
-    (`.litertlm`, `.task`, `.gguf`), atau hubungkan server lokalmu sendiri
-    (Ollama / llama.cpp, SD WebUI / ComfyUI). Model dicek kesesuaiannya dengan RAM, ABI,
-    dan ruang perangkat sebelum dipakai.
-  - Upscale AI di perangkat 2x/4x, dengan slider banding sebelum/sesudah.
-- **AI cloud opsional (tidak wajib)** — masuk dengan Google untuk memakai Firebase AI,
-  atau simpan API key Gemini pribadimu per akun (tersimpan privat di perangkat).
-  Tanpa login, semua alat offline tetap berfungsi penuh.
+- **AI hybrid offline/online**
+  - Hapus latar belakang dengan segmentasi selfie ML Kit (dipakai untuk mask).
+  - Sempurnakan foto 1 ketuk dan retouch lokal (baju/rambut) berjalan instan di perangkat.
+  - **Stable Diffusion on-device** — unduh set TFLite SD 1.5 terkurasi (~1 GB) dari tab Image
+    di Model Hub dan generate gambar secara lokal dengan LiteRT (NPU MediaTek/Qualcomm,
+    GPU, atau CPU — dipilih otomatis per perangkat).
+  - **Server SD embedded** — server kompatibel-SD khusus loopback berjalan di dalam aplikasi,
+    jadi generate prompt bekerja tanpa host eksternal.
+  - **Server SD eksternal** — hubungkan SD WebUI / ComfyUI milikmu sendiri (LAN/USB) untuk
+    inpainting neural dan kualitas generate yang lebih tinggi.
+  - **AI Model Hub (khusus difusi)** — model gambar terkurasi yang dipilihkan untuk perangkatmu,
+    plus penjelajahan Hugging Face yang bebas. Model dicek kesesuaiannya dengan RAM, ABI, dan
+    ruang perangkat sebelum dipakai.
+  - Upscale AI di perangkat 2x/4x.
+- **Fallback cloud hybrid** — bila perangkat atau model unduhan tidak bisa menjalankan generasi
+  secara lokal, sesi yang sudah login otomatis mengarahkannya ke Cloud Gemini. Login selalu
+  opsional; alat offline tetap berfungsi penuh tanpanya.
+- **HUD telemetri live + log pengembang** — step/detik, CPU, RAM, dan GPU/termal saat generate
+  (preset, metrik, dan posisi bisa dikustomisasi), plus panel log di Pengaturan.
+- **Pembaruan dalam aplikasi** — memeriksa rilis GitHub saat aplikasi dibuka (maksimal sekali
+  sehari) dan saat kembali ke aplikasi, menampilkan changelog, dan mengunduh APK per-ABI yang
+  tepat. Bisa juga dicek manual di Pengaturan.
 - **Ekspor resolusi penuh** ke `Pictures/ImageCraft Studio` sebagai PNG atau JPEG.
 - **6 bahasa** — English, Bahasa Indonesia, 中文 (简体), Русский, 日本語, Español.
 - **4 gaya antarmuka × terang/gelap** — defaultnya *Studio Senja* (kertas hangat &
@@ -90,6 +101,9 @@ Build release butuh keystore upload sendiri (`KEYSTORE_PATH`, `STORE_PASSWORD`,
 ./gradlew :app:assembleRelease     # APK release bertanda tangan
 ```
 
+Build release terpisah per ABI (`app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`),
+jadi setiap perangkat hanya mengunduh library yang dibutuhkannya.
+
 Tanpa keystore, build release gagal dengan sengaja, supaya tidak ada rilis tanpa
 tanda tangan yang tidak bisa diperbarui keluar secara tidak sengaja.
 
@@ -100,6 +114,8 @@ secara offline — masuk saja yang tidak tersedia.
 ## Privasi & mode offline
 
 - Mode bawaan **100% offline**: tidak ada akun, tidak ada unggahan foto, tidak ada telemetri.
+- Server SD embedded hanya terikat ke loopback (`127.0.0.1`) dan melayani aplikasi itu sendiri;
+  HUD telemetri dan log tetap di perangkat di Pengaturan.
   Izin `INTERNET` hanya dipakai fitur opsional — mengunduh model dari Hugging Face/URL
   pilihanmu, dan AI cloud bila kamu masuk.
 - Token Hugging Face dan API key Gemini pribadi tersimpan **di perangkat saja**,
@@ -114,7 +130,8 @@ app/src/main/java/com/example/
 ├── ui/components     canvas, curves, layer/mask, adjust/AI panels
 ├── ui/theme          4 gaya tema × terang/gelap (default: Studio Senja)
 ├── engine/image      kompositor layer, kurva/LUT, enhancer, upscaler, bg remover
-├── engine/ai         model hub, runner LLM lokal, klien difusi lokal & cloud
+├── engine/ai         hub model difusi, server SD embedded, engine LiteRT, klien cloud
+├── engine/update     pemeriksa pembaruan dalam aplikasi (GitHub Releases)
 ├── data/local        Room (proyek) + DataStore (preferensi)
 └── di                AppContainer (perakitan dependensi manual)
 ```
