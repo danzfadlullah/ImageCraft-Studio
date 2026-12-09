@@ -264,6 +264,21 @@
     <string name="telemetry_live_ram_format">RAM %1$s MB</string>
     <string name="telemetry_live_elapsed_format">%1$s dtk</string>
     <string name="telemetry_live_gpu_format">GPU %1$s · termal %2$d</string>
+    <string name="gen_section_title">Generasi Gambar</string>
+    <string name="gen_preset_fast">Cepat</string>
+    <string name="gen_preset_balanced">Seimbang</string>
+    <string name="gen_preset_quality">Kualitas</string>
+    <string name="gen_preset_custom">Kustom</string>
+    <string name="gen_backend_label">Backend</string>
+    <string name="gen_threads_label">Thread CPU</string>
+    <string name="gen_backend_auto">Otomatis (GPU bila ada)</string>
+    <string name="gen_backend_gpu">GPU saja</string>
+    <string name="gen_backend_cpu">CPU saja</string>
+    <string name="gen_threads_auto">Otomatis</string>
+    <string name="gen_steps_format">Step: %1$d</string>
+    <string name="gen_guidance_format">Skala guidance: %1$s</string>
+    <string name="gen_fp16">Izinkan presisi FP16 GPU (lebih cepat)</string>
+    <string name="gen_reset_button">Atur Ulang ke Default</string>
 
     <string name="status_upscaling">Memperbesar resolusi %1$dx secara lokal…</string>
 

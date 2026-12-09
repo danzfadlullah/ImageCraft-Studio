@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
             val hasCompletedOnboarding by rootHubVm.hasCompletedOnboarding.collectAsStateWithLifecycle()
             val updateState by rootHubVm.updateState.collectAsStateWithLifecycle()
             val updateCheckMessage by rootHubVm.updateCheckMessage.collectAsStateWithLifecycle()
+            val generationConfig by rootHubVm.generationConfig.collectAsStateWithLifecycle()
 
             ImageCraftTheme(
                 themeStyle = themeStyle,
@@ -179,6 +180,9 @@ class MainActivity : AppCompatActivity() {
                                     onHudMetricToggle = { metric, enabled -> rootHubVm.setHudMetric(metric, enabled) },
                                     onHudPositionChange = { rootHubVm.setHudPosition(it) },
                                     onHudVisibilityChange = { rootHubVm.setHudVisibility(it) },
+                                    generationConfig = generationConfig,
+                                    onGenerationConfigChange = { rootHubVm.setGenerationConfig(it) },
+                                    onGenerationPresetChange = { rootHubVm.setGenerationPreset(it) },
                                     onCancelCreation = { rootHubVm.cancelCreation() }
                                 )
                             }

@@ -3,9 +3,14 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.engine.ai.GenerationBackend
+import com.example.engine.ai.GenerationConfig
+import com.example.engine.ai.GenerationPreset
 import com.example.engine.ai.HudPosition
 import com.example.engine.ai.HudPreset
 import com.example.engine.ai.HudVisibility
@@ -38,6 +43,12 @@ class PreferencesStore(private val context: Context) {
         val HUD_SHOW_RAM = booleanPreferencesKey("telemetry_hud_show_ram")
         val HUD_SHOW_GPU_THERMAL = booleanPreferencesKey("telemetry_hud_show_gpu_thermal")
         val HUD_SHOW_ELAPSED = booleanPreferencesKey("telemetry_hud_show_elapsed")
+        val GEN_PRESET = stringPreferencesKey("generation_preset")
+        val GEN_BACKEND = stringPreferencesKey("generation_backend")
+        val GEN_THREADS = intPreferencesKey("generation_threads")
+        val GEN_STEPS = intPreferencesKey("generation_steps")
+        val GEN_GUIDANCE = floatPreferencesKey("generation_guidance")
+        val GEN_FP16 = booleanPreferencesKey("generation_allow_fp16")
     }
 
     private fun personalGeminiKeyFor(uid: String) = stringPreferencesKey("gemini_api_key_$uid")
@@ -65,6 +76,34 @@ class PreferencesStore(private val context: Context) {
         runCatching {
             ThemeBrightnessMode.valueOf(prefs[Keys.BRIGHTNESS_MODE].orEmpty())
         }.getOrDefault(ThemeBrightnessMode.SYSTEM)
+    }
+
+    val generationConfig: Flow<GenerationConfig> = context.studioDataStore.data.map { prefs ->
+        val preset = runCatching {
+            GenerationPreset.valueOf(prefs[Keys.GEN_PRESET].orEmpty())
+        }.getOrDefault(GenerationPreset.BALANCED)
+        val backend = runCatching {
+            GenerationBackend.valueOf(prefs[Keys.GEN_BACKEND].orEmpty())
+        }.getOrDefault(GenerationBackend.AUTO)
+        GenerationConfig(
+            backend = backend,
+            threads = prefs[Keys.GEN_THREADS] ?: 0,
+            steps = (prefs[Keys.GEN_STEPS] ?: 16).coerceIn(4, 40),
+            guidanceScale = (prefs[Keys.GEN_GUIDANCE] ?: 7.5f).coerceIn(1f, 20f),
+            allowFp16 = prefs[Keys.GEN_FP16] ?: true,
+            preset = preset
+        )
+    }
+
+    suspend fun saveGenerationConfig(config: GenerationConfig) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.GEN_PRESET] = config.preset.name
+            prefs[Keys.GEN_BACKEND] = config.backend.name
+            prefs[Keys.GEN_THREADS] = config.threads
+            prefs[Keys.GEN_STEPS] = config.steps
+            prefs[Keys.GEN_GUIDANCE] = config.guidanceScale
+            prefs[Keys.GEN_FP16] = config.allowFp16
+        }
     }
 
     val lastUpdateCheckMs: Flow<Long> = context.studioDataStore.data.map { prefs ->

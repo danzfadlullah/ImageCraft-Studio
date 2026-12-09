@@ -112,6 +112,35 @@ class StudioHubViewModel(
         _updateCheckMessage.value = null
     }
 
+    val generationConfig: StateFlow<com.example.engine.ai.GenerationConfig> =
+        preferencesStore.generationConfig.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            com.example.engine.ai.GenerationConfig()
+        )
+
+    fun setGenerationConfig(config: com.example.engine.ai.GenerationConfig) {
+        viewModelScope.launch {
+            preferencesStore.saveGenerationConfig(
+                config.copy(preset = com.example.engine.ai.GenerationPreset.CUSTOM)
+            )
+        }
+    }
+
+    fun setGenerationPreset(preset: com.example.engine.ai.GenerationPreset) {
+        viewModelScope.launch {
+            preferencesStore.saveGenerationConfig(
+                com.example.engine.ai.GenerationConfig.forPreset(preset)
+            )
+        }
+    }
+
+    fun resetGenerationConfig() {
+        viewModelScope.launch {
+            preferencesStore.saveGenerationConfig(com.example.engine.ai.GenerationConfig.DEFAULT)
+        }
+    }
+
     fun setHudPreset(preset: com.example.engine.ai.HudPreset) {
         viewModelScope.launch {
             preferencesStore.saveHudConfig(
@@ -158,6 +187,11 @@ class StudioHubViewModel(
         viewModelScope.launch {
             preferencesStore.hudConfig.collect { config ->
                 com.example.engine.ai.TelemetryMonitor.setHudConfig(config)
+            }
+        }
+        viewModelScope.launch {
+            preferencesStore.generationConfig.collect { config ->
+                embeddedDiffusionServer.applyGenerationConfig(config)
             }
         }
         viewModelScope.launch {

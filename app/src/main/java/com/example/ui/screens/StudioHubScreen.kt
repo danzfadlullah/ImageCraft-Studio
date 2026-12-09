@@ -123,6 +123,9 @@ fun StudioHubScreen(
     onHudMetricToggle: (String, Boolean) -> Unit,
     onHudPositionChange: (com.example.engine.ai.HudPosition) -> Unit,
     onHudVisibilityChange: (com.example.engine.ai.HudVisibility) -> Unit,
+    generationConfig: com.example.engine.ai.GenerationConfig,
+    onGenerationConfigChange: (com.example.engine.ai.GenerationConfig) -> Unit,
+    onGenerationPresetChange: (com.example.engine.ai.GenerationPreset) -> Unit,
     onClearUpdateMessage: () -> Unit,
     onCancelCreation: () -> Unit
 ) {
@@ -557,6 +560,9 @@ fun StudioHubScreen(
             onHudMetricToggle = onHudMetricToggle,
             onHudPositionChange = onHudPositionChange,
             onHudVisibilityChange = onHudVisibilityChange,
+            generationConfig = generationConfig,
+            onGenerationConfigChange = onGenerationConfigChange,
+            onGenerationPresetChange = onGenerationPresetChange,
             onDismiss = { showSettingsDialog = false }
         )
     }

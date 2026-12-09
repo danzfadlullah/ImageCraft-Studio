@@ -21,6 +21,43 @@ import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.sqrt
 
+enum class GenerationBackend { AUTO, GPU, CPU }
+
+enum class GenerationPreset { FAST, BALANCED, QUALITY, CUSTOM }
+
+/** User-tunable on-device generation settings (persisted in Settings). */
+data class GenerationConfig(
+    val backend: GenerationBackend = GenerationBackend.AUTO,
+    val threads: Int = 0,
+    val steps: Int = 16,
+    val guidanceScale: Float = 7.5f,
+    val allowFp16: Boolean = true,
+    val preset: GenerationPreset = GenerationPreset.BALANCED
+) {
+    companion object {
+        val DEFAULT = GenerationConfig()
+
+        fun forPreset(preset: GenerationPreset): GenerationConfig = when (preset) {
+            GenerationPreset.FAST -> GenerationConfig(
+                backend = GenerationBackend.CPU,
+                steps = 10,
+                guidanceScale = 7.0f,
+                allowFp16 = true,
+                preset = GenerationPreset.FAST
+            )
+            GenerationPreset.BALANCED -> GenerationConfig(preset = GenerationPreset.BALANCED)
+            GenerationPreset.QUALITY -> GenerationConfig(
+                backend = GenerationBackend.GPU,
+                steps = 25,
+                guidanceScale = 9.0f,
+                allowFp16 = false,
+                preset = GenerationPreset.QUALITY
+            )
+            GenerationPreset.CUSTOM -> GenerationConfig(preset = GenerationPreset.CUSTOM)
+        }
+    }
+}
+
 /**
  * CLIP BPE tokenizer (vocab.json + merges.txt from openai/clip-vit-large-patch14),
  * sufficient for Stable Diffusion text encoding on-device.
@@ -149,26 +186,35 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
         return loaded
     }
 
-    suspend fun generate(prompt: String, numSteps: Int = 16): Result<Bitmap> =
+    suspend fun generate(
+        prompt: String,
+        config: GenerationConfig = GenerationConfig.DEFAULT
+    ): Result<Bitmap> =
         withContext(Dispatchers.Default) {
             runCatching {
                 require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
-                TelemetryMonitor.onGenerationStarted(prompt, totalSteps = numSteps)
+                TelemetryMonitor.onGenerationStarted(prompt, totalSteps = config.steps)
                 val tok = getTokenizer()
-                val options = Interpreter.Options()
-                    .setNumThreads(Runtime.getRuntime().availableProcessors())
+                val threadCount = if (config.threads > 0) config.threads
+                else Runtime.getRuntime().availableProcessors()
+                val options = Interpreter.Options().setNumThreads(threadCount)
                 val textInterpreter = Interpreter(File(modelsDir, TEXT_ENCODER_FILE), options)
-                val diffusionInterpreter = runCatching {
-                    val gpuOptions = Interpreter.Options()
-                        .addDelegate(
-                            GpuDelegateFactory().createDelegate(
-                                GpuDelegateFactory.Options().setIsPrecisionLossAllowed(true)
+                val diffusionFile = File(modelsDir, DIFFUSION_FILE)
+                val diffusionInterpreter = when (config.backend) {
+                    GenerationBackend.CPU -> Interpreter(diffusionFile, options)
+                    GenerationBackend.GPU, GenerationBackend.AUTO -> runCatching {
+                        val gpuOptions = Interpreter.Options()
+                            .addDelegate(
+                                GpuDelegateFactory().createDelegate(
+                                    GpuDelegateFactory.Options()
+                                        .setIsPrecisionLossAllowed(config.allowFp16)
+                                )
                             )
-                        )
-                    Interpreter(File(modelsDir, DIFFUSION_FILE), gpuOptions)
-                }.onFailure {
-                    AppLogger.w(TAG, "GPU delegate unavailable, using CPU diffusion: ${it.message}")
-                }.getOrElse { Interpreter(File(modelsDir, DIFFUSION_FILE), options) }
+                        Interpreter(diffusionFile, gpuOptions)
+                    }.onFailure {
+                        AppLogger.w(TAG, "GPU delegate unavailable, using CPU diffusion: ${it.message}")
+                    }.getOrElse { Interpreter(diffusionFile, options) }
+                }
                 val decoderInterpreter = Interpreter(File(modelsDir, DECODER_FILE), options)
                 try {
                     AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)})")
@@ -178,9 +224,9 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                     var latent = FloatArray(LATENT_COUNT) { rng.nextGaussian().toFloat() }
 
                     val alphasCumprod = computeAlphasCumprod()
-                    val timesteps = (1 until 1000 step (1000 / numSteps)).toList()
+                    val timesteps = (1 until 1000 step (1000 / config.steps)).toList()
                     val alphas = timesteps.map { alphasCumprod[it] }
-                    val guidanceScale = 7.5f
+                    val guidanceScale = config.guidanceScale
 
                     for (index in timesteps.indices.reversed()) {
                         coroutineContext.ensureActive()

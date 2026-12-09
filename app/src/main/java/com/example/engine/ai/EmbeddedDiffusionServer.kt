@@ -49,6 +49,19 @@ class EmbeddedDiffusionServer(
     }
 
     @Volatile
+    var generationConfig: GenerationConfig = GenerationConfig.DEFAULT
+        private set
+
+    fun applyGenerationConfig(config: GenerationConfig) {
+        generationConfig = config
+        AppLogger.i(
+            TAG,
+            "generation config: backend=${config.backend} threads=${config.threads} " +
+                "steps=${config.steps} guidance=${config.guidanceScale} fp16=${config.allowFp16}"
+        )
+    }
+
+    @Volatile
     var baseUrl: String? = null
         private set
 
@@ -153,7 +166,7 @@ class EmbeddedDiffusionServer(
             ?: throw IllegalStateException(
                 "On-device SD model not downloaded. Download it from Model Hub > Image."
             )
-        return engine.generate(prompt).getOrThrow()
+        return engine.generate(prompt, generationConfig).getOrThrow()
     }
 
     private fun txt2Img(request: JSONObject): String {

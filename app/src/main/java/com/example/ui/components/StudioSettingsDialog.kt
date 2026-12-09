@@ -30,12 +30,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +54,9 @@ import com.example.engine.ai.AppLogger
 import com.example.engine.ai.HudPosition
 import com.example.engine.ai.HudPreset
 import com.example.engine.ai.HudVisibility
+import com.example.engine.ai.GenerationBackend
+import com.example.engine.ai.GenerationConfig
+import com.example.engine.ai.GenerationPreset
 import com.example.engine.ai.TelemetryMonitor
 import com.example.engine.update.UPDATE_CHECK_FAILED
 import com.example.engine.update.UPDATE_UP_TO_DATE
@@ -81,6 +86,9 @@ fun StudioSettingsDialog(
     onHudMetricToggle: (String, Boolean) -> Unit,
     onHudPositionChange: (HudPosition) -> Unit,
     onHudVisibilityChange: (HudVisibility) -> Unit,
+    generationConfig: GenerationConfig,
+    onGenerationConfigChange: (GenerationConfig) -> Unit,
+    onGenerationPresetChange: (GenerationPreset) -> Unit,
     updateCheckMessage: String?,
     onCheckForUpdates: () -> Unit,
     onClearUpdateMessage: () -> Unit,
@@ -351,6 +359,17 @@ fun StudioSettingsDialog(
                             )
                         }
                     }
+                }
+
+                item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
+                // Image generation optimization
+                item {
+                    GenerationSettingsPanel(
+                        config = generationConfig,
+                        onConfigChange = onGenerationConfigChange,
+                        onPresetChange = onGenerationPresetChange
+                    )
                 }
 
                 item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
@@ -632,5 +651,154 @@ private fun HudMetricRow(
             onCheckedChange = { onToggle(metric, it) },
             modifier = Modifier.testTag("hud_toggle_$metric")
         )
+    }
+}
+
+@Composable
+private fun GenerationSettingsPanel(
+    config: GenerationConfig,
+    onConfigChange: (GenerationConfig) -> Unit,
+    onPresetChange: (GenerationPreset) -> Unit
+) {
+    var stepsDraft by remember(config.steps) { mutableFloatStateOf(config.steps.toFloat()) }
+    var guidanceDraft by remember(config.guidanceScale) { mutableFloatStateOf(config.guidanceScale) }
+    Column {
+        Text(
+            text = stringResource(R.string.gen_section_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Presets for non-technical users; manual changes switch to Custom.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        GenerationPreset.FAST to R.string.gen_preset_fast,
+                        GenerationPreset.BALANCED to R.string.gen_preset_balanced,
+                        GenerationPreset.QUALITY to R.string.gen_preset_quality
+                    ).forEach { (preset, labelRes) ->
+                        FilterChip(
+                            selected = config.preset == preset,
+                            onClick = { onPresetChange(preset) },
+                            label = { Text(stringResource(labelRes), maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                if (config.preset == GenerationPreset.CUSTOM) {
+                    Text(
+                        text = stringResource(R.string.gen_preset_custom),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.gen_backend_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        GenerationBackend.AUTO to R.string.gen_backend_auto,
+                        GenerationBackend.GPU to R.string.gen_backend_gpu,
+                        GenerationBackend.CPU to R.string.gen_backend_cpu
+                    ).forEach { (backend, labelRes) ->
+                        FilterChip(
+                            selected = config.backend == backend,
+                            onClick = { onConfigChange(config.copy(backend = backend)) },
+                            label = { Text(stringResource(labelRes), maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.gen_threads_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0, 2, 4, 6, 8).forEach { threads ->
+                        FilterChip(
+                            selected = config.threads == threads,
+                            onClick = { onConfigChange(config.copy(threads = threads)) },
+                            label = {
+                                Text(
+                                    text = if (threads == 0) stringResource(R.string.gen_threads_auto) else threads.toString(),
+                                    maxLines = 1
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.gen_steps_format, stepsDraft.toInt()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = stepsDraft,
+                    onValueChange = { stepsDraft = it },
+                    onValueChangeFinished = {
+                        onConfigChange(config.copy(steps = stepsDraft.toInt().coerceIn(8, 30)))
+                    },
+                    valueRange = 8f..30f,
+                    steps = 21,
+                    modifier = Modifier.testTag("settings_gen_steps_slider")
+                )
+                Text(
+                    text = stringResource(
+                        R.string.gen_guidance_format,
+                        String.format(java.util.Locale.US, "%.1f", guidanceDraft)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = guidanceDraft,
+                    onValueChange = { guidanceDraft = it },
+                    onValueChangeFinished = {
+                        onConfigChange(config.copy(guidanceScale = guidanceDraft))
+                    },
+                    valueRange = 1f..15f,
+                    steps = 27,
+                    modifier = Modifier.testTag("settings_gen_guidance_slider")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.gen_fp16),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = config.allowFp16,
+                        onCheckedChange = { onConfigChange(config.copy(allowFp16 = it)) },
+                        modifier = Modifier.testTag("settings_gen_fp16_toggle")
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onPresetChange(GenerationPreset.BALANCED) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_gen_reset_button")
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.gen_reset_button))
+                }
+            }
+        }
     }
 }
