@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Senja Terracotta mark: a cream photo frame with a low sun and mountain line
-  over a terracotta field. Mirrors drawable-nodpi/ic_imagecraft_logo.png and
-  the legacy mipmap PNGs; keep the three in sync when the mark changes.
+  ImageCraft Studio mark: cream photo card with horizon wave and sun over a
+  soft offset layer, on terracotta. Mirrors the launcher PNGs and
+  drawable-nodpi/ic_imagecraft_logo.png; keep the three in sync.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- photo frame -->
+    <!-- offset back layer -->
     <path
-        android:pathData="M31.6,26.8 H76.3 A9.5,9.5 0 0 1 85.8,36.3 V70.4 A9.5,9.5 0 0 1 76.3,79.9 H31.6 A9.5,9.5 0 0 1 22.1,70.4 V36.3 A9.5,9.5 0 0 1 31.6,26.8 Z"
-        android:fillColor="#00000000"
-        android:strokeWidth="5.7"
-        android:strokeColor="#FFF1DE"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M49.7,21.6 H68 A10.8,10.8 0 0 1 78.8,32.4 V50.8 A10.8,10.8 0 0 1 68,61.6 H49.7 A10.8,10.8 0 0 1 38.9,50.8 V32.4 A10.8,10.8 0 0 1 49.7,21.6 Z"
+        android:fillColor="#AAE0956F" />
+    <!-- inner photo card -->
+    <path
+        android:pathData="M35.6,32.4 H59.4 A9.7,9.7 0 0 1 69.1,42.1 V68.1 A9.7,9.7 0 0 1 59.4,77.8 H35.6 A9.7,9.7 0 0 1 25.9,68.1 V42.1 A9.7,9.7 0 0 1 35.6,32.4 Z"
+        android:fillColor="#FFF3E0" />
     <!-- sun -->
     <path
-        android:pathData="M42.1,41.1 A5.7,5.7 0 1 1 30.7,41.1 A5.7,5.7 0 1 1 42.1,41.1 Z"
-        android:fillColor="#F4B95E" />
-    <!-- mountain line -->
+        android:pathData="M65.3,44.8 A4.3,4.3 0 1 1 56.7,44.8 A4.3,4.3 0 1 1 65.3,44.8 Z"
+        android:fillColor="#E8A33D" />
+    <!-- horizon wave -->
     <path
-        android:pathData="M29,73.9 L45.5,54.9 L57.1,66.1 L66.6,57.8 L79.2,73.9"
+        android:pathData="M30.8,71.8 L35.6,67 L41,65.3 L46.4,66.4 L51.8,63.7 L58.3,59.4 L64.8,55.6 L69.1,53.5"
         android:fillColor="#00000000"
-        android:strokeWidth="5.7"
-        android:strokeColor="#FFF1DE"
+        android:strokeWidth="4.9"
+        android:strokeColor="#B04828"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>
