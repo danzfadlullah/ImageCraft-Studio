@@ -251,7 +251,7 @@ jobs:
             git log --no-merges --pretty=format:'- %s' "$PREV_TAG..HEAD" >> release-body.md
             printf '\n' >> release-body.md
           else
-            git log --no-merges --pretty=format:'- %s' HEAD >> release-body.md
+            git log --no-merges --pretty=format:'- %s' HEAD | head -30 >> release-body.md
             printf '\n' >> release-body.md
           fi
           cat release-body.md
