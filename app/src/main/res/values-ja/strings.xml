@@ -201,10 +201,7 @@
     <string name="action_import_local_file_upscale">モデル / ESRGAN 選択 (.litertlm, .gguf, .tflite, .onnx)</string>
     <string name="action_connect_endpoint_diffusion">ローカルサーバー接続 (Ollama / SD WebUI / ComfyUI)</string>
 
-    <string name="ai_upscale_short">AI高画質化 2x/4x</string>
-    <string name="ai_upscale_title">AI 超解像アップスケーラー</string>
     <string name="status_upscaling">端末上で %1$dx 高解像度化中…</string>
-    <string name="upscale_drag_compare_hint">スライダーを左右に動かして前後を比較</string>
 
     <string name="status_ai_prompt_running">AI編集を適用中…</string>
     <string name="ai_brush_painting_hint">AIに編集させたい服装や髪などの領域を直接なぞってください</string>

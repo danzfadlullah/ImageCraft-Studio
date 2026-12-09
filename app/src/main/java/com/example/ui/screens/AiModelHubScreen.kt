@@ -84,6 +84,7 @@ import com.example.model.GoogleAccountSession
 import com.example.model.HfModelSummary
 import com.example.model.HfRepoFile
 import com.example.model.InstalledAiModel
+import com.example.model.ImageModelSpec
 import com.example.model.ModelFormat
 import com.example.model.RecommendedModelSpec
 import com.example.ui.theme.LocalStudioUiConfig
@@ -103,6 +104,7 @@ fun AiModelHubScreen(
     onInspectRepo: (String) -> Unit,
     onCloseRepoFiles: () -> Unit,
     onDownloadRecommended: (RecommendedModelSpec) -> Unit,
+    onDownloadImageModel: (ImageModelSpec) -> Unit,
     onDownloadRepoFile: (String, HfRepoFile) -> Unit,
     onImportLocalUri: (android.net.Uri) -> Unit,
     onImportCustomUrl: (String, String) -> Unit,
@@ -325,6 +327,11 @@ fun AiModelHubScreen(
                     onClick = { selectedTab = 2 },
                     text = { Text(stringResource(R.string.tab_external_installed), maxLines = 1) }
                 )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    text = { Text(stringResource(R.string.tab_image), maxLines = 1) }
+                )
             }
 
             when (selectedTab) {
@@ -351,6 +358,12 @@ fun AiModelHubScreen(
                     onActivateModel = onActivateModel,
                     onDeactivateModels = onDeactivateModels,
                     onDeleteModel = onDeleteModel
+                )
+                3 -> ImageModelsTab(
+                    profile = uiState.deviceProfile,
+                    imageModels = uiState.imageModels,
+                    installedModels = installedModels,
+                    onDownload = onDownloadImageModel
                 )
             }
         }
@@ -647,6 +660,104 @@ private fun RecommendedModelsTab(
                             onClick = { onDownload(spec) },
                             enabled = !alreadyInstalled,
                             modifier = Modifier.testTag("download_rec_${spec.id}"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (alreadyInstalled) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (alreadyInstalled) {
+                                    stringResource(R.string.status_installed)
+                                } else {
+                                    stringResource(R.string.action_download)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageModelsTab(
+    profile: DeviceCapabilityProfile,
+    imageModels: List<ImageModelSpec>,
+    installedModels: List<InstalledAiModel>,
+    onDownload: (ImageModelSpec) -> Unit
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.image_models_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        items(imageModels, key = { it.id }) { spec ->
+            val rating = DeviceProfiler.rateCompatibility(
+                profile = profile,
+                sizeBytes = spec.sizeMb * 1024L * 1024L,
+                minRamGb = spec.minRamGb
+            )
+            val alreadyInstalled = installedModels.any { it.repoOrOrigin == spec.repoId }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = spec.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${spec.repoId} • ${spec.sizeMb} MB",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        RatingBadge(rating = rating)
+                    }
+                    Text(
+                        text = spec.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.min_ram_label, spec.minRamGb.toString()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = { onDownload(spec) },
+                            enabled = !alreadyInstalled,
+                            modifier = Modifier.testTag("download_image_${spec.id}"),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary

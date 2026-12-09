@@ -188,6 +188,7 @@ class MainActivity : AppCompatActivity() {
                                     onInspectRepo = { modelVm.inspectRepoFiles(it) },
                                     onCloseRepoFiles = { modelVm.closeRepoFiles() },
                                     onDownloadRecommended = { modelVm.downloadRecommended(it) },
+                                    onDownloadImageModel = { modelVm.downloadImageModel(it) },
                                     onDownloadRepoFile = { repo, file -> modelVm.downloadRepoFile(repo, file) },
                                     onImportLocalUri = { modelVm.importLocalModel(it) },
                                     onImportCustomUrl = { url, name -> modelVm.importCustomUrl(url, name) },

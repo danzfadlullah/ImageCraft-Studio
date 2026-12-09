@@ -1,6 +1,7 @@
 package com.example.engine.update
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -73,7 +74,7 @@ class AppUpdateChecker(private val appContext: Context) {
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 val body = response.body?.string() ?: throw IOException("Empty response")
-                parseLatestRelease(body)
+                parseLatestRelease(body, preferredAbi = Build.SUPPORTED_ABIS.firstOrNull())
             }
         }
     }
@@ -133,28 +134,32 @@ class AppUpdateChecker(private val appContext: Context) {
                 .take(1500)
         }
 
-        fun parseLatestRelease(json: String): AvailableUpdate? {
+        fun parseLatestRelease(json: String, preferredAbi: String? = null): AvailableUpdate? {
             val root = JSONObject(json)
             val tagName = root.optString("tag_name").ifBlank { return null }
             val versionName = tagName.removePrefix("v").removePrefix("V")
             val assets = root.optJSONArray("assets") ?: return null
+            val apkAssets = mutableListOf<Triple<String, String, Long>>()
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name")
                 if (name.endsWith(".apk", ignoreCase = true)) {
                     val url = asset.optString("browser_download_url")
                     if (url.isBlank()) continue
-                    return AvailableUpdate(
-                        versionName = versionName,
-                        tagName = tagName,
-                        releaseName = root.optString("name").ifBlank { tagName },
-                        apkUrl = url,
-                        apkSizeBytes = asset.optLong("size", 0L),
-                        releaseNotes = extractChangelog(root.optString("body"))
-                    )
+                    apkAssets.add(Triple(name, url, asset.optLong("size", 0L)))
                 }
             }
-            return null
+            val chosen = apkAssets.firstOrNull { (name, _, _) ->
+                preferredAbi != null && name.contains(preferredAbi, ignoreCase = true)
+            } ?: apkAssets.firstOrNull() ?: return null
+            return AvailableUpdate(
+                versionName = versionName,
+                tagName = tagName,
+                releaseName = root.optString("name").ifBlank { tagName },
+                apkUrl = chosen.second,
+                apkSizeBytes = chosen.third,
+                releaseNotes = extractChangelog(root.optString("body"))
+            )
         }
     }
 }

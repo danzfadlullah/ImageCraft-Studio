@@ -68,4 +68,26 @@ class AppUpdateParserTest {
         val json = """{"tag_name":"v1.1.0","name":"x","assets":[]}"""
         assertNull(AppUpdateChecker.parseLatestRelease(json))
     }
+
+    @Test
+    fun `parseLatestRelease prefers the device abi asset`() {
+        val json = """
+            {
+              "tag_name": "v1.2.0",
+              "name": "r",
+              "body": "",
+              "assets": [
+                {"name": "app-arm64-v8a.apk", "size": 10,
+                 "browser_download_url": "https://example.invalid/arm64.apk"},
+                {"name": "app-armeabi-v7a.apk", "size": 9,
+                 "browser_download_url": "https://example.invalid/arm.apk"}
+              ]
+            }
+        """.trimIndent()
+
+        val update = AppUpdateChecker.parseLatestRelease(json, preferredAbi = "armeabi-v7a")
+
+        assertNotNull(update)
+        assertEquals("https://example.invalid/arm.apk", update!!.apkUrl)
+    }
 }

@@ -70,6 +70,8 @@
     <string name="tab_recommended">Rekomendasi</string>
     <string name="tab_huggingface">Hugging Face</string>
     <string name="tab_external_installed">Eksternal &amp; Lokal</string>
+    <string name="tab_image">Gambar</string>
+    <string name="image_models_hint">Model generasi gambar neural on-device yang dipilihkan untuk perangkatmu. Kamu juga bebas memilih model lain di tab Hugging Face.</string>
     <string name="device_specs_line">RAM: %1$s GB (sisa %2$s GB) · %3$d CPU · %4$s</string>
     <string name="device_gpu_limit_line">GPU: %1$s · Batas model aman ≤ %2$d MB</string>
     <string name="min_ram_label">Min RAM: %s GB</string>
@@ -225,10 +227,7 @@
     <string name="logs_clear">Bersihkan</string>
     <string name="logs_empty">Belum ada log. Aktivitas server embedded dan AI akan muncul di sini.</string>
 
-    <string name="ai_upscale_short">AI Upscale 2x/4x</string>
-    <string name="ai_upscale_title">AI Super-Resolution Upscaler</string>
     <string name="status_upscaling">Memperbesar resolusi %1$dx secara lokal…</string>
-    <string name="upscale_drag_compare_hint">Geser pembatas untuk bandingkan Sebelum &amp; Sesudah</string>
 
     <string name="status_ai_prompt_running">Menerapkan edit AI…</string>
     <string name="ai_brush_painting_hint">Usap langsung area foto yang ingin diedit oleh AI</string>

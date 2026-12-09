@@ -34,7 +34,9 @@ class AppContainer(context: Context) {
     val localLlmRunner = LocalLlmRunner(appContext)
     val cloudGeminiClient = CloudGeminiClient()
     val localDiffusionClient = LocalDiffusionClient()
-    val embeddedDiffusionServer = EmbeddedDiffusionServer().also { it.start() }
+    val embeddedDiffusionServer = EmbeddedDiffusionServer(
+        modelsDir = java.io.File(appContext.filesDir, "models")
+    ).also { it.start() }
     val appUpdateChecker = AppUpdateChecker(appContext)
 
     val viewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {

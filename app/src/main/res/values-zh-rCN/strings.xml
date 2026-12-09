@@ -201,10 +201,7 @@
     <string name="action_import_local_file_upscale">导入模型 / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>
     <string name="action_connect_endpoint_diffusion">连接本地服务 (Ollama / SD WebUI / ComfyUI)</string>
 
-    <string name="ai_upscale_short">AI 超分 2x/4x</string>
-    <string name="ai_upscale_title">AI 超分辨率放大</string>
     <string name="status_upscaling">正在本地进行 %1$dx 超分增强…</string>
-    <string name="upscale_drag_compare_hint">左右拖动滑杆对比放大前后效果</string>
 
     <string name="status_ai_prompt_running">正在执行 AI 修图指令…</string>
     <string name="ai_brush_painting_hint">直接在需要修改的衣物、头发或区域上涂抹</string>

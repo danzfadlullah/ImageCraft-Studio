@@ -36,10 +36,17 @@ import kotlin.math.min
  * weights are not bundled; external WebUI/ComfyUI servers remain the path
  * for full neural diffusion. Loopback-only bind: never exposed to the LAN.
  */
-class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
+class EmbeddedDiffusionServer(
+    private val modelsDir: java.io.File? = null,
+    private val preferredPort: Int = 7860
+) {
 
     private companion object {
         const val TAG = "EmbeddedSD"
+    }
+
+    private val onDeviceEngine: OnDeviceDiffusionEngine? by lazy {
+        modelsDir?.let { OnDeviceDiffusionEngine(it) }
     }
 
     @Volatile
@@ -142,7 +149,14 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
         val width = request.optInt("width", 512)
         val height = request.optInt("height", 512)
         val size = min(width, height).coerceIn(512, 1024)
-        val bitmap = runBlocking {
+        val neuralBitmap = onDeviceEngine
+            ?.takeIf { it.isModelSetAvailable() }
+            ?.let { engine ->
+                runCatching { runBlocking { engine.generate(prompt).getOrThrow() } }
+                    .onFailure { AppLogger.w(TAG, "neural txt2img failed, falling back to procedural: ${it.message}") }
+                    .getOrNull()
+            }
+        val bitmap = neuralBitmap ?: runBlocking {
             LocalPromptImageEngine.generateFromPrompt(prompt = prompt, size = size)
         }
         AppLogger.i(TAG, "txt2img done ${bitmap.width}x${bitmap.height} prompt=\"${prompt.take(60)}\"")

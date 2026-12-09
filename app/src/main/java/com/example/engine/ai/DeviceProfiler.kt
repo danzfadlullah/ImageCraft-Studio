@@ -182,4 +182,36 @@ object DeviceProfiler {
             }
         }
     }
+
+    /**
+     * Curated on-device text-to-image model sets (TFLite, dynamic shapes),
+     * sorted by fit for the current device. Users can also pick any other
+     * model freely through the Hugging Face browser tab.
+     */
+    fun curatedImageModels(profile: DeviceCapabilityProfile): List<com.example.model.ImageModelSpec> {
+        val catalog = listOf(
+            com.example.model.ImageModelSpec(
+                id = "sd15-tflite-dynamic",
+                displayName = "Stable Diffusion 1.5 (On-Device TFLite)",
+                repoId = "freedomtw/stable_diffusion_tflite",
+                files = listOf(
+                    "sd_text_encoder_dynamic.tflite",
+                    "sd_diffusion_model_dynamic.tflite",
+                    "sd_decoder_dynamic.tflite"
+                ),
+                sizeMb = 1037L,
+                minRamGb = 6.0,
+                summary = "Full neural text-to-image running locally in the app. About 1 GB download; generation is slow on low-end phones."
+            )
+        )
+        return catalog.sortedBy { spec ->
+            val rating = rateCompatibility(profile, spec.sizeMb * 1024L * 1024L, spec.minRamGb)
+            when (rating) {
+                CompatibilityRating.OPTIMAL -> 0
+                CompatibilityRating.RECOMMENDED -> 1
+                CompatibilityRating.HEAVY -> 2
+                CompatibilityRating.UNSUPPORTED_ABI -> 3
+            }
+        }
+    }
 }

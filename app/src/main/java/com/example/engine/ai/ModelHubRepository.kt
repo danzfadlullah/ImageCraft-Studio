@@ -8,6 +8,7 @@ import com.example.data.local.InstalledModelEntity
 import com.example.model.DeviceCapabilityProfile
 import com.example.model.HfModelSummary
 import com.example.model.HfRepoFile
+import com.example.model.ImageModelSpec
 import com.example.model.InstalledAiModel
 import com.example.model.ModelFormat
 import com.example.model.ModelSource
@@ -340,6 +341,75 @@ class ModelHubRepository(
             )
             installedModelDao.clearActiveModel()
             installedModelDao.upsertModel(entity)
+            entity.toDomain()
+        }
+    }
+
+    /**
+     * Downloads a complete on-device text-to-image model set (diffusion
+     * weights + CLIP tokenizer files) into stable filenames the
+     * [OnDeviceDiffusionEngine] expects, then registers a marker entry.
+     */
+    suspend fun downloadImageModelSet(
+        spec: ImageModelSpec,
+        hfToken: String?,
+        onProgress: (DownloadProgress) -> Unit
+    ): Result<InstalledAiModel> = withContext(Dispatchers.IO) {
+        runCatching {
+            val auth = hfToken?.trim()?.takeIf { it.isNotEmpty() }?.let { "Bearer $it" }
+            val tokenizerDir = File(modelsDir, "tokenizer").apply { mkdirs() }
+            val jobs = spec.files.map { file ->
+                Triple(spec.repoId, file, File(modelsDir, file.substringAfterLast("/")))
+            } + listOf(
+                Triple(spec.tokenizerRepoId, "vocab.json", File(tokenizerDir, "vocab.json")),
+                Triple(spec.tokenizerRepoId, "merges.txt", File(tokenizerDir, "merges.txt"))
+            )
+            var completedForProgress = 0L
+            jobs.forEach { (repoId, filePath, target) ->
+                if (target.exists() && target.length() > 0L) {
+                    completedForProgress += target.length()
+                    onProgress(DownloadProgress(completedForProgress, -1L))
+                    return@forEach
+                }
+                val resp = hfApi.downloadFile(repoId, "main", filePath, auth)
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("Download failed (HTTP ${resp.code()}): $filePath")
+                }
+                val body = resp.body() ?: throw IllegalStateException("Empty response: $filePath")
+                val tempFile = File(target.parentFile, target.name + ".part")
+                body.byteStream().use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            coroutineContext.ensureActive()
+                            output.write(buffer, 0, read)
+                        }
+                        output.flush()
+                    }
+                }
+                if (!tempFile.renameTo(target)) {
+                    tempFile.copyTo(target, overwrite = true)
+                    tempFile.delete()
+                }
+                completedForProgress += target.length()
+                onProgress(DownloadProgress(completedForProgress, -1L))
+                AppLogger.i("ModelHub", "downloaded $filePath (${target.length() / (1024 * 1024)} MB)")
+            }
+            val entity = InstalledModelEntity(
+                id = spec.id,
+                displayName = spec.displayName,
+                source = ModelSource.HUGGING_FACE.name,
+                format = ModelFormat.TFLITE.name,
+                repoOrOrigin = spec.repoId,
+                localPathOrEndpoint = modelsDir.absolutePath,
+                sizeBytes = spec.sizeMb * 1024L * 1024L,
+                minRamGb = spec.minRamGb,
+                isActive = false,
+                addedAtMillis = System.currentTimeMillis()
+            )
+            installedModelDao.upsertModel(entity)
+            AppLogger.i("ModelHub", "on-device image model ready: ${spec.displayName}")
             entity.toDomain()
         }
     }

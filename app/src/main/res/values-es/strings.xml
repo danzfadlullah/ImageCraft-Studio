@@ -201,10 +201,7 @@
     <string name="action_import_local_file_upscale">Importar modelo / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>
     <string name="action_connect_endpoint_diffusion">Conectar servidor local (Ollama / SD WebUI / ComfyUI)</string>
 
-    <string name="ai_upscale_short">Escalar IA 2x/4x</string>
-    <string name="ai_upscale_title">Escalador Súper-Resolución IA</string>
     <string name="status_upscaling">Escalando %1$dx en el dispositivo…</string>
-    <string name="upscale_drag_compare_hint">Arrastra el divisor para comparar Antes y Después</string>
 
     <string name="status_ai_prompt_running">Aplicando edición IA…</string>
     <string name="ai_brush_painting_hint">Pinta sobre la zona de ropa o cabello que quieras que edite la IA</string>

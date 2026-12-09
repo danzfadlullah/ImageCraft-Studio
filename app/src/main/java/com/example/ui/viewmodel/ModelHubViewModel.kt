@@ -15,6 +15,7 @@ import com.example.model.DeviceCapabilityProfile
 import com.example.model.GoogleAccountSession
 import com.example.model.HfModelSummary
 import com.example.model.HfRepoFile
+import com.example.model.ImageModelSpec
 import com.example.model.InstalledAiModel
 import com.example.model.ModelFormat
 import com.example.model.RecommendedModelSpec
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
 data class ModelHubUiState(
     val deviceProfile: DeviceCapabilityProfile,
     val recommendations: List<RecommendedModelSpec>,
+    val imageModels: List<ImageModelSpec> = emptyList(),
     val searchQuery: String = "litert",
     val isSearching: Boolean = false,
     val searchResults: List<HfModelSummary> = emptyList(),
@@ -55,7 +57,8 @@ class ModelHubViewModel(
     private val _uiState = MutableStateFlow(
         ModelHubUiState(
             deviceProfile = initialProfile,
-            recommendations = DeviceProfiler.curatedRecommendations(initialProfile)
+            recommendations = DeviceProfiler.curatedRecommendations(initialProfile),
+            imageModels = DeviceProfiler.curatedImageModels(initialProfile)
         )
     )
     val uiState: StateFlow<ModelHubUiState> = _uiState.asStateFlow()
@@ -78,7 +81,8 @@ class ModelHubViewModel(
         _uiState.update {
             it.copy(
                 deviceProfile = profile,
-                recommendations = DeviceProfiler.curatedRecommendations(profile)
+                recommendations = DeviceProfiler.curatedRecommendations(profile),
+                imageModels = DeviceProfiler.curatedImageModels(profile)
             )
         }
     }
@@ -193,6 +197,47 @@ class ModelHubViewModel(
             displayName = spec.displayName,
             minRamGb = spec.minRamGb
         )
+    }
+
+    fun downloadImageModel(spec: ImageModelSpec) {
+        transferJob?.cancel()
+        transferJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    activeTransferLabel = spec.displayName,
+                    transferProgress = DownloadProgress(0L, -1L),
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            try {
+                val res = modelHubRepository.downloadImageModelSet(spec, hfAccessToken.value) { progress ->
+                    _uiState.update { it.copy(transferProgress = progress) }
+                }
+                res.onSuccess { model ->
+                    _uiState.update {
+                        it.copy(
+                            activeTransferLabel = null,
+                            transferProgress = null,
+                            statusMessage = "${model.displayName} ready"
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            activeTransferLabel = null,
+                            transferProgress = null,
+                            errorMessage = err.localizedMessage ?: "Download failed."
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                _uiState.update {
+                    it.copy(activeTransferLabel = null, transferProgress = null)
+                }
+                throw e
+            }
+        }
     }
 
     fun downloadRepoFile(repoId: String, file: HfRepoFile) {
