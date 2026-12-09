@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,8 +45,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.engine.ai.AppLogger
+import com.example.engine.update.UPDATE_CHECK_FAILED
+import com.example.engine.update.UPDATE_UP_TO_DATE
 import com.example.model.CloudGeminiPath
 import com.example.model.GoogleAccountSession
 import com.example.model.StudioThemeStyle
@@ -68,6 +72,9 @@ fun StudioSettingsDialog(
     onSavePersonalKey: (String) -> Unit,
     onSelectCloudPath: (CloudGeminiPath) -> Unit,
     onReplayWizard: () -> Unit,
+    updateCheckMessage: String?,
+    onCheckForUpdates: () -> Unit,
+    onClearUpdateMessage: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -87,7 +94,10 @@ fun StudioSettingsDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onClearUpdateMessage()
+            onDismiss()
+        },
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
@@ -291,6 +301,45 @@ fun StudioSettingsDialog(
                                     Text(stringResource(R.string.action_save_personal_key))
                                 }
                             }
+                        }
+                    }
+                }
+
+                // App Updates
+                item {
+                    Text(
+                        text = stringResource(R.string.updater_section_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onCheckForUpdates,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_check_updates_button")
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.updater_check_button))
+                    }
+                    when (updateCheckMessage) {
+                        UPDATE_UP_TO_DATE -> {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.updater_up_to_date_format, BuildConfig.VERSION_NAME),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        UPDATE_CHECK_FAILED -> {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.updater_check_failed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }

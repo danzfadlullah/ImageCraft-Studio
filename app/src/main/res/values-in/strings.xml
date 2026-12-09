@@ -212,6 +212,10 @@
     <string name="updater_failed_title">Pembaruan gagal</string>
     <string name="updater_download_failed">Pembaruan gagal diunduh. Periksa koneksi lalu coba lagi.</string>
     <string name="updater_retry">Coba lagi</string>
+    <string name="updater_section_title">Pembaruan Aplikasi</string>
+    <string name="updater_check_button">Cek Pembaruan</string>
+    <string name="updater_up_to_date_format">Kamu sudah memakai versi terbaru (v%1$s).</string>
+    <string name="updater_check_failed">Gagal memeriksa pembaruan. Periksa koneksimu.</string>
     <string name="action_replay_wizard">Putar Ulang Wizard Awal</string>
 
     <string name="action_import_local_file_upscale">Impor Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>

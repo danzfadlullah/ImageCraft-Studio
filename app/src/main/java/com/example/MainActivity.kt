@@ -6,10 +6,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -52,6 +56,7 @@ class MainActivity : AppCompatActivity() {
             val brightnessMode by rootHubVm.brightnessMode.collectAsStateWithLifecycle()
             val hasCompletedOnboarding by rootHubVm.hasCompletedOnboarding.collectAsStateWithLifecycle()
             val updateState by rootHubVm.updateState.collectAsStateWithLifecycle()
+            val updateCheckMessage by rootHubVm.updateCheckMessage.collectAsStateWithLifecycle()
 
             ImageCraftTheme(
                 themeStyle = themeStyle,
@@ -69,6 +74,19 @@ class MainActivity : AppCompatActivity() {
 
                 LaunchedEffect(Unit) {
                     rootHubVm.refreshDeviceProfile()
+                }
+
+                // Re-check for updates whenever the app returns to foreground
+                // (the ViewModel itself throttles to once per day).
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            rootHubVm.checkForUpdates()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
                 when (hasCompletedOnboarding) {
@@ -138,7 +156,10 @@ class MainActivity : AppCompatActivity() {
                                     onSignOutGoogle = { rootHubVm.signOutGoogle() },
                                     onSavePersonalKey = { key -> rootHubVm.savePersonalGeminiKey(key) },
                                     onSelectCloudPath = { path -> rootHubVm.selectCloudGeminiPath(path) },
-                                    onReplayWizard = { rootHubVm.replayOnboarding() }
+                                    onReplayWizard = { rootHubVm.replayOnboarding() },
+                                    updateCheckMessage = updateCheckMessage,
+                                    onCheckForUpdates = { rootHubVm.checkForUpdates(force = true) },
+                                    onClearUpdateMessage = { rootHubVm.clearUpdateCheckMessage() }
                                 )
                             }
 

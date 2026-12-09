@@ -116,7 +116,10 @@ fun StudioHubScreen(
     onSignOutGoogle: () -> Unit,
     onSavePersonalKey: (String) -> Unit,
     onSelectCloudPath: (CloudGeminiPath) -> Unit,
-    onReplayWizard: () -> Unit
+    onReplayWizard: () -> Unit,
+    updateCheckMessage: String?,
+    onCheckForUpdates: () -> Unit,
+    onClearUpdateMessage: () -> Unit
 ) {
     var showPromptDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -527,6 +530,9 @@ fun StudioHubScreen(
             onSavePersonalKey = onSavePersonalKey,
             onSelectCloudPath = onSelectCloudPath,
             onReplayWizard = onReplayWizard,
+            updateCheckMessage = updateCheckMessage,
+            onCheckForUpdates = onCheckForUpdates,
+            onClearUpdateMessage = onClearUpdateMessage,
             onDismiss = { showSettingsDialog = false }
         )
     }

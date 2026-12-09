@@ -42,6 +42,7 @@ class AppUpdateParserTest {
             {
               "tag_name": "v1.1.0",
               "name": "ImageCraft Studio v1.1.0",
+              "body": "Signed APK.\n\n## Changelog\n\n- New thing\n- Fix thing",
               "assets": [
                 {"name": "ImageCraft-Studio-v1.1.0.aab", "size": 1000,
                  "browser_download_url": "https://example.invalid/app.aab"},
@@ -58,6 +59,8 @@ class AppUpdateParserTest {
         assertEquals("v1.1.0", update.tagName)
         assertEquals("https://example.invalid/app.apk", update.apkUrl)
         assertEquals(149000000L, update.apkSizeBytes)
+        assertTrue(update.releaseNotes.contains("## Changelog"))
+        assertTrue(update.releaseNotes.contains("- New thing"))
     }
 
     @Test

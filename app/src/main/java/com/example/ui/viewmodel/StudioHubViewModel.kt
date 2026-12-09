@@ -20,6 +20,8 @@ import com.example.engine.image.ProceduralArtStyle
 import com.example.engine.update.AppUpdateChecker
 import com.example.engine.update.AppUpdateState
 import com.example.engine.update.AvailableUpdate
+import com.example.engine.update.UPDATE_CHECK_FAILED
+import com.example.engine.update.UPDATE_UP_TO_DATE
 import com.example.engine.update.isNewerVersion
 import com.example.model.CloudGeminiPath
 import com.example.model.DeviceCapabilityProfile
@@ -87,6 +89,13 @@ class StudioHubViewModel(
     private val _updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val updateState: StateFlow<AppUpdateState> = _updateState.asStateFlow()
 
+    private val _updateCheckMessage = MutableStateFlow<String?>(null)
+    val updateCheckMessage: StateFlow<String?> = _updateCheckMessage.asStateFlow()
+
+    fun clearUpdateCheckMessage() {
+        _updateCheckMessage.value = null
+    }
+
     init {
         checkForUpdates()
         viewModelScope.launch {
@@ -101,11 +110,20 @@ class StudioHubViewModel(
             val lastCheckMs = preferencesStore.lastUpdateCheckMs.first()
             val nowMs = System.currentTimeMillis()
             if (!force && nowMs - lastCheckMs < UPDATE_CHECK_INTERVAL_MS) return@launch
-            preferencesStore.saveLastUpdateCheckMs(nowMs)
-            val update = appUpdateChecker.checkLatest().getOrNull() ?: return@launch
-            if (isNewerVersion(update.versionName, BuildConfig.VERSION_NAME)) {
-                _updateState.value = AppUpdateState.Available(update)
-            }
+            appUpdateChecker.checkLatest()
+                .onSuccess { update ->
+                    // Stamp only on success so an offline launch retries next time.
+                    preferencesStore.saveLastUpdateCheckMs(System.currentTimeMillis())
+                    if (update != null && isNewerVersion(update.versionName, BuildConfig.VERSION_NAME)) {
+                        _updateCheckMessage.value = null
+                        _updateState.value = AppUpdateState.Available(update)
+                    } else if (force) {
+                        _updateCheckMessage.value = UPDATE_UP_TO_DATE
+                    }
+                }
+                .onFailure {
+                    if (force) _updateCheckMessage.value = UPDATE_CHECK_FAILED
+                }
         }
     }
 

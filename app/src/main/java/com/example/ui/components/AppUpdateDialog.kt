@@ -5,9 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,13 +45,29 @@ fun AppUpdateDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(stringResource(R.string.updater_title)) },
                 text = {
-                    Text(
-                        stringResource(
-                            R.string.updater_message_format,
-                            state.update.versionName,
-                            formatSizeMb(state.update.apkSizeBytes)
+                    Column {
+                        Text(
+                            stringResource(
+                                R.string.updater_message_format,
+                                state.update.versionName,
+                                formatSizeMb(state.update.apkSizeBytes)
+                            )
                         )
-                    )
+                        if (state.update.releaseNotes.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(max = 200.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = state.update.releaseNotes,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 },
                 confirmButton = {
                     Button(onClick = { onDownloadUpdate(state.update) }) {

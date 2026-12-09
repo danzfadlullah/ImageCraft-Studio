@@ -15,8 +15,13 @@ data class AvailableUpdate(
     val tagName: String,
     val releaseName: String,
     val apkUrl: String,
-    val apkSizeBytes: Long
+    val apkSizeBytes: Long,
+    val releaseNotes: String = ""
 )
+
+// Sentinels for manual-check feedback; UI maps them to localized strings.
+const val UPDATE_UP_TO_DATE = "UPDATE_UP_TO_DATE"
+const val UPDATE_CHECK_FAILED = "UPDATE_CHECK_FAILED"
 
 sealed interface AppUpdateState {
     data object Idle : AppUpdateState
@@ -115,6 +120,19 @@ class AppUpdateChecker(private val appContext: Context) {
     }
 
     companion object {
+        fun extractChangelog(body: String): String {
+            if (body.isBlank()) return ""
+            val headingIndex = body.indexOf("## Changelog")
+            if (headingIndex >= 0) {
+                return body.substring(headingIndex).trim().take(4000)
+            }
+            return body.lineSequence()
+                .filter { !it.contains("virustotal.com") && !it.startsWith("VirusTotal:") }
+                .joinToString("\n")
+                .trim()
+                .take(1500)
+        }
+
         fun parseLatestRelease(json: String): AvailableUpdate? {
             val root = JSONObject(json)
             val tagName = root.optString("tag_name").ifBlank { return null }
@@ -131,7 +149,8 @@ class AppUpdateChecker(private val appContext: Context) {
                         tagName = tagName,
                         releaseName = root.optString("name").ifBlank { tagName },
                         apkUrl = url,
-                        apkSizeBytes = asset.optLong("size", 0L)
+                        apkSizeBytes = asset.optLong("size", 0L),
+                        releaseNotes = extractChangelog(root.optString("body"))
                     )
                 }
             }
