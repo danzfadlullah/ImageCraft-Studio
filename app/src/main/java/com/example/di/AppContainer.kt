@@ -31,7 +31,7 @@ class AppContainer(context: Context) {
         context = appContext,
         installedModelDao = database.installedModelDao()
     )
-    val localLlmRunner = LocalLlmRunner(appContext)
+    val localLlmRunner = LocalLlmRunner()
     val cloudGeminiClient = CloudGeminiClient()
     val localDiffusionClient = LocalDiffusionClient()
     val embeddedDiffusionServer = EmbeddedDiffusionServer(

@@ -1,6 +1,5 @@
 package com.example.engine.ai
 
-import android.content.Context
 import android.util.Log
 import com.example.model.AiStudioRecipe
 import com.example.model.InstalledAiModel
@@ -24,7 +23,7 @@ data class LlmInferenceOutput(
     val usedExternalLlm: Boolean
 )
 
-class LocalLlmRunner(private val context: Context) {
+class LocalLlmRunner() {
 
     suspend fun generateStudioRecipe(
         userGoal: String,

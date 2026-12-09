@@ -1,7 +1,5 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import com.example.engine.ai.LocalLlmRunner
 import com.example.model.FilterPreset
 import com.example.model.StudioAiAction
@@ -10,18 +8,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
 class LocalLlmIntentRoutingTest {
 
-    private fun runner(): LocalLlmRunner {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        return LocalLlmRunner(context)
-    }
+    private fun runner(): LocalLlmRunner = LocalLlmRunner()
 
     @Test
     fun `short Indonesian object prompts offline without SD server do not adjust colors`() = runBlocking {

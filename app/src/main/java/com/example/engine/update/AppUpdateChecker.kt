@@ -2,10 +2,11 @@ package com.example.engine.update
 
 import android.content.Context
 import android.os.Build
+import com.squareup.moshi.KotlinJsonAdapterFactory
+import com.squareup.moshi.Moshi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -134,31 +135,41 @@ class AppUpdateChecker(private val appContext: Context) {
                 .take(1500)
         }
 
+        private data class GithubReleaseDto(
+            val tag_name: String = "",
+            val name: String = "",
+            val body: String = "",
+            val assets: List<GithubAssetDto> = emptyList()
+        )
+
+        private data class GithubAssetDto(
+            val name: String = "",
+            val size: Long = 0L,
+            val browser_download_url: String = ""
+        )
+
+        private val releaseAdapter by lazy {
+            Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+                .adapter(GithubReleaseDto::class.java)
+        }
+
         fun parseLatestRelease(json: String, preferredAbi: String? = null): AvailableUpdate? {
-            val root = JSONObject(json)
-            val tagName = root.optString("tag_name").ifBlank { return null }
+            val root = runCatching { releaseAdapter.fromJson(json) }.getOrNull() ?: return null
+            val tagName = root.tag_name.ifBlank { return null }
             val versionName = tagName.removePrefix("v").removePrefix("V")
-            val assets = root.optJSONArray("assets") ?: return null
-            val apkAssets = mutableListOf<Triple<String, String, Long>>()
-            for (i in 0 until assets.length()) {
-                val asset = assets.optJSONObject(i) ?: continue
-                val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    val url = asset.optString("browser_download_url")
-                    if (url.isBlank()) continue
-                    apkAssets.add(Triple(name, url, asset.optLong("size", 0L)))
-                }
+            val apkAssets = root.assets.filter { asset ->
+                asset.name.endsWith(".apk", ignoreCase = true) && asset.browser_download_url.isNotBlank()
             }
-            val chosen = apkAssets.firstOrNull { (name, _, _) ->
-                preferredAbi != null && name.contains(preferredAbi, ignoreCase = true)
+            val chosen = apkAssets.firstOrNull { asset ->
+                preferredAbi != null && asset.name.contains(preferredAbi, ignoreCase = true)
             } ?: apkAssets.firstOrNull() ?: return null
             return AvailableUpdate(
                 versionName = versionName,
                 tagName = tagName,
-                releaseName = root.optString("name").ifBlank { tagName },
-                apkUrl = chosen.second,
-                apkSizeBytes = chosen.third,
-                releaseNotes = extractChangelog(root.optString("body"))
+                releaseName = root.name.ifBlank { tagName },
+                apkUrl = chosen.browser_download_url,
+                apkSizeBytes = chosen.size,
+                releaseNotes = extractChangelog(root.body)
             )
         }
     }
