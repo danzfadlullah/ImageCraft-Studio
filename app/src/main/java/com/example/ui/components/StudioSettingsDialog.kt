@@ -708,6 +708,7 @@ private fun GenerationSettingsPanel(
                     listOf(
                         GenerationBackend.AUTO to R.string.gen_backend_auto,
                         GenerationBackend.GPU to R.string.gen_backend_gpu,
+                        GenerationBackend.NPU to R.string.gen_backend_npu,
                         GenerationBackend.CPU to R.string.gen_backend_cpu
                     ).forEach { (backend, labelRes) ->
                         FilterChip(

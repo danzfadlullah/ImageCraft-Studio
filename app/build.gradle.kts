@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.imagecraft.kmpqzx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 20
-    versionName = "1.0.19"
+    versionCode = 21
+    versionName = "1.0.20"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -130,8 +130,10 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.firebase.appcheck.debug)
-  implementation(libs.tensorflow.lite)
-  implementation(libs.tensorflow.lite.gpu)
+  implementation(libs.litert)
+  implementation(libs.litert.api)
+  implementation(libs.litert.gpu)
+  implementation(libs.litert.npu.runtime.mediatek)
   implementation(libs.play.services.auth)
   implementation(libs.mlkit.segmentation.selfie)
   implementation(libs.kotlinx.coroutines.android)

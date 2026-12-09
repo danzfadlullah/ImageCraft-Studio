@@ -35,7 +35,8 @@ class AppContainer(context: Context) {
     val cloudGeminiClient = CloudGeminiClient()
     val localDiffusionClient = LocalDiffusionClient()
     val embeddedDiffusionServer = EmbeddedDiffusionServer(
-        modelsDir = java.io.File(appContext.filesDir, "models")
+        modelsDir = java.io.File(appContext.filesDir, "models"),
+        appContext = appContext
     ).also { it.start() }
 
     init {

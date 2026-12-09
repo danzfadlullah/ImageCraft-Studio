@@ -271,8 +271,9 @@
     <string name="gen_preset_custom">Custom</string>
     <string name="gen_backend_label">Backend</string>
     <string name="gen_threads_label">CPU threads</string>
-    <string name="gen_backend_auto">Auto (GPU else CPU)</string>
+    <string name="gen_backend_auto">Auto (NPU/GPU/CPU)</string>
     <string name="gen_backend_gpu">GPU only</string>
+    <string name="gen_backend_npu">NPU (MediaTek)</string>
     <string name="gen_backend_cpu">CPU only</string>
     <string name="gen_threads_auto">Auto</string>
     <string name="gen_steps_format">Steps: %1$d</string>

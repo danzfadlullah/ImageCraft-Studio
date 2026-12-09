@@ -1,17 +1,19 @@
 package com.example.engine.ai
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.BuiltinNpuAcceleratorProvider
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.Environment
+import com.google.ai.edge.litert.NpuCompatibilityChecker
 import android.graphics.Color
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import org.tensorflow.lite.DataType
-import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.Random
 import kotlin.coroutines.coroutineContext
 import kotlin.math.exp
@@ -21,7 +23,7 @@ import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.sqrt
 
-enum class GenerationBackend { AUTO, GPU, CPU }
+enum class GenerationBackend { AUTO, GPU, NPU, CPU }
 
 enum class GenerationPreset { FAST, BALANCED, QUALITY, CUSTOM }
 
@@ -152,20 +154,24 @@ class ClipBpeTokenizer(vocab: Map<String, Int>, merges: Map<Pair<String, String>
 }
 
 /**
- * On-device Stable Diffusion 1.5 inference with TFLite dynamic models
+ * On-device Stable Diffusion 1.5 inference with LiteRT CompiledModel
  * (freedomtw/stable_diffusion_tflite, KerasCV conversion): CLIP text
- * encoder -> DDIM sampler (20 steps, CFG 7.5) -> VAE decoder, 512x512.
- * Falls back to the procedural engine at call sites when the model set
- * is absent or inference fails.
+ * encoder -> DDIM sampler -> VAE decoder, 512x512. Accelerators are
+ * tried in the order requested by [GenerationConfig] with LiteRT's
+ * built-in fallback to the next accelerator when one is unavailable
+ * (e.g. MediaTek NeuroPilot NPU on Dimensity 7300, then GPU, then CPU).
  */
-class OnDeviceDiffusionEngine(private val modelsDir: File) {
+class OnDeviceDiffusionEngine(
+    private val context: Context,
+    private val modelsDir: File
+) {
 
     private var tokenizer: ClipBpeTokenizer? = null
 
     fun isModelSetAvailable(): Boolean =
-        TEXT_ENCODER_FILE.let { File(modelsDir, it).exists() } &&
-            DIFFUSION_FILE.let { File(modelsDir, it).exists() } &&
-            DECODER_FILE.let { File(modelsDir, it).exists() } &&
+        File(modelsDir, TEXT_ENCODER_FILE).exists() &&
+            File(modelsDir, DIFFUSION_FILE).exists() &&
+            File(modelsDir, DECODER_FILE).exists() &&
             tokenizerVocabFile() != null && tokenizerMergesFile() != null
 
     private fun tokenizerVocabFile(): File? =
@@ -186,35 +192,89 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
         return loaded
     }
 
+    private fun acceleratorsFor(config: GenerationConfig): Set<Accelerator> {
+        val npuAllowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        return when (config.backend) {
+            GenerationBackend.CPU -> setOf(Accelerator.CPU)
+            GenerationBackend.GPU -> setOf(Accelerator.GPU, Accelerator.CPU)
+            GenerationBackend.NPU ->
+                if (npuAllowed) setOf(Accelerator.NPU, Accelerator.GPU, Accelerator.CPU)
+                else setOf(Accelerator.GPU, Accelerator.CPU)
+            GenerationBackend.AUTO ->
+                if (npuAllowed) setOf(Accelerator.NPU, Accelerator.GPU, Accelerator.CPU)
+                else setOf(Accelerator.GPU, Accelerator.CPU)
+        }
+    }
+
+    private class CompiledRunner(
+        private val model: CompiledModel
+    ) : AutoCloseable {
+        private val inputBuffers = model.createInputBuffers()
+        private val outputBuffers = model.createOutputBuffers()
+
+        fun run(inputs: List<Any>): FloatArray {
+            inputs.forEachIndexed { index, input ->
+                when (input) {
+                    is IntArray -> inputBuffers[index].writeInt(input)
+                    is FloatArray -> inputBuffers[index].writeFloat(input)
+                    else -> throw IllegalArgumentException("Unsupported input type")
+                }
+            }
+            model.run(inputBuffers, outputBuffers)
+            return outputBuffers[0].readFloat()
+        }
+
+        override fun close() {
+            inputBuffers.forEach { runCatching { it.close() } }
+            outputBuffers.forEach { runCatching { it.close() } }
+            runCatching { model.close() }
+        }
+    }
+
     suspend fun generate(
         prompt: String,
         config: GenerationConfig = GenerationConfig.DEFAULT
-    ): Result<Bitmap> =
-        withContext(Dispatchers.Default) {
-            runCatching {
-                require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
-                TelemetryMonitor.onGenerationStarted(prompt, totalSteps = config.steps)
-                val tok = getTokenizer()
-                val threadCount = if (config.threads > 0) config.threads
-                else Runtime.getRuntime().availableProcessors()
-                val options = Interpreter.Options().setNumThreads(threadCount)
-                val textInterpreter = Interpreter(File(modelsDir, TEXT_ENCODER_FILE), options)
-                val diffusionFile = File(modelsDir, DIFFUSION_FILE)
-                val diffusionInterpreter = when (config.backend) {
-                    GenerationBackend.CPU -> Interpreter(diffusionFile, options)
-                    GenerationBackend.GPU, GenerationBackend.AUTO -> runCatching {
-                        val gpuOptions = Interpreter.Options()
-                            .addDelegate(GpuDelegate())
-                        Interpreter(diffusionFile, gpuOptions)
-                    }.onFailure {
-                        AppLogger.w(TAG, "GPU delegate unavailable, using CPU diffusion: ${it.message}")
-                    }.getOrElse { Interpreter(diffusionFile, options) }
-                }
-                val decoderInterpreter = Interpreter(File(modelsDir, DECODER_FILE), options)
+    ): Result<Bitmap> = withContext(Dispatchers.Default) {
+        runCatching {
+            require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
+            TelemetryMonitor.onGenerationStarted(prompt, totalSteps = config.steps)
+            val tok = getTokenizer()
+            val checker = object : NpuCompatibilityChecker {
+                override fun isDeviceSupported(): Boolean =
+                    NpuCompatibilityChecker.Default.isDeviceSupported() ||
+                        (Build.SOC_MANUFACTURER.trim().equals("Intel", ignoreCase = true) &&
+                            Build.SUPPORTED_ABIS.any { it.equals("x86_64", ignoreCase = true) })
+            }
+            val env = Environment.create(
+                BuiltinNpuAcceleratorProvider(context, checker)
+            )
+            try {
+                val accelerators = acceleratorsFor(config)
+                AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)}) accelerators=$accelerators")
+                val textRunner = CompiledRunner(
+                    CompiledModel.create(
+                        File(modelsDir, TEXT_ENCODER_FILE).absolutePath,
+                        CompiledModel.Options(Accelerator.CPU),
+                        env
+                    )
+                )
+                val diffusionRunner = CompiledRunner(
+                    CompiledModel.create(
+                        File(modelsDir, DIFFUSION_FILE).absolutePath,
+                        CompiledModel.Options(*accelerators.toTypedArray()),
+                        env
+                    )
+                )
+                val decoderRunner = CompiledRunner(
+                    CompiledModel.create(
+                        File(modelsDir, DECODER_FILE).absolutePath,
+                        CompiledModel.Options(Accelerator.CPU),
+                        env
+                    )
+                )
                 try {
-                    AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)})")
-                    val context = encodeText(textInterpreter, tok, prompt)
-                    val unconditional = encodeText(textInterpreter, tok, "")
+                    val contextEmbedding = encodeText(textRunner, tok, prompt)
+                    val unconditionalEmbedding = encodeText(textRunner, tok, "")
                     val rng = Random(prompt.hashCode().toLong())
                     var latent = FloatArray(LATENT_COUNT) { rng.nextGaussian().toFloat() }
 
@@ -226,8 +286,8 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                     for (index in timesteps.indices.reversed()) {
                         coroutineContext.ensureActive()
                         val tEmb = timestepEmbedding(timesteps[index].toFloat())
-                        val uncondOut = runDiffusion(diffusionInterpreter, latent, tEmb, unconditional)
-                        val condOut = runDiffusion(diffusionInterpreter, latent, tEmb, context)
+                        val uncondOut = runDiffusion(diffusionRunner, latent, tEmb, unconditionalEmbedding)
+                        val condOut = runDiffusion(diffusionRunner, latent, tEmb, contextEmbedding)
                         val guided = FloatArray(latent.size) { i ->
                             uncondOut[i] + guidanceScale * (condOut[i] - uncondOut[i])
                         }
@@ -248,93 +308,38 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                         }
                     }
 
-                    val decoded = runDecoder(decoderInterpreter, latent)
+                    val decoded = decoderRunner.run(listOf(latent))
                     val bitmap = decodedToBitmap(decoded)
                     TelemetryMonitor.onGenerationFinished()
                     AppLogger.i(TAG, "on-device SD generation done ${bitmap.width}x${bitmap.height}")
                     bitmap
                 } finally {
-                    textInterpreter.close()
-                    diffusionInterpreter.close()
-                    decoderInterpreter.close()
+                    textRunner.close()
+                    diffusionRunner.close()
+                    decoderRunner.close()
                 }
+            } finally {
+                runCatching { env.close() }
             }
         }
+    }
 
     private fun encodeText(
-        interpreter: Interpreter,
+        runner: CompiledRunner,
         tokenizer: ClipBpeTokenizer,
         prompt: String
     ): FloatArray {
         val tokens = tokenizer.encode(prompt)
         val positions = IntArray(ClipBpeTokenizer.MAX_LENGTH) { it }
-        interpreter.resizeInput(0, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
-        interpreter.resizeInput(1, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
-        interpreter.allocateTensors()
-        val output = runFloatModel(
-            interpreter,
-            listOf(tokens, positions),
-            listOf(intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH), intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
-        )
-        return output
+        return runner.run(listOf(tokens, positions))
     }
 
     private fun runDiffusion(
-        interpreter: Interpreter,
+        runner: CompiledRunner,
         latent: FloatArray,
         tEmb: FloatArray,
         context: FloatArray
-    ): FloatArray {
-        val shapes = listOf(
-            intArrayOf(1, LATENT_SIZE, LATENT_SIZE, LATENT_CHANNELS),
-            intArrayOf(1, tEmb.size),
-            intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH, TEXT_EMBED_DIM)
-        )
-        return runFloatModel(interpreter, listOf(latent, tEmb, context), shapes)
-    }
-
-    private fun runDecoder(interpreter: Interpreter, latent: FloatArray): FloatArray {
-        val shapes = listOf(intArrayOf(1, LATENT_SIZE, LATENT_SIZE, LATENT_CHANNELS))
-        return runFloatModel(interpreter, listOf(latent), shapes)
-    }
-
-    private fun runFloatModel(
-        interpreter: Interpreter,
-        inputs: List<Any>,
-        inputShapes: List<IntArray>
-    ): FloatArray {
-        inputs.forEachIndexed { index, _ ->
-            interpreter.resizeInput(index, inputShapes[index])
-        }
-        interpreter.allocateTensors()
-        val outputTensor = interpreter.getOutputTensor(0)
-        require(outputTensor.dataType() == DataType.FLOAT32) {
-            "Expected FLOAT32 output, got ${outputTensor.dataType()}"
-        }
-        val outputCount = outputTensor.shape().fold(1) { acc, dim -> acc * dim }
-        val outputBuffer = ByteBuffer.allocateDirect(outputCount * 4)
-            .order(ByteOrder.nativeOrder())
-        val inputBuffers = inputs.map { input ->
-            when (input) {
-                is IntArray -> ByteBuffer.allocateDirect(input.size * 4)
-                    .order(ByteOrder.nativeOrder())
-                    .apply { asIntBuffer().put(input); rewind() }
-                is FloatArray -> ByteBuffer.allocateDirect(input.size * 4)
-                    .order(ByteOrder.nativeOrder())
-                    .apply { asFloatBuffer().put(input); rewind() }
-                else -> throw IllegalArgumentException("Unsupported input type")
-            }
-        }
-        val outputs = mutableMapOf<Int, Any>(0 to outputBuffer)
-        interpreter.runForMultipleInputsOutputs(
-            inputBuffers.map { it as Any }.toTypedArray(),
-            outputs
-        )
-        outputBuffer.rewind()
-        val result = FloatArray(outputCount)
-        outputBuffer.asFloatBuffer().get(result)
-        return result
-    }
+    ): FloatArray = runner.run(listOf(latent, tEmb, context))
 
     private fun timestepEmbedding(timestep: Float): FloatArray {
         val dim = 320

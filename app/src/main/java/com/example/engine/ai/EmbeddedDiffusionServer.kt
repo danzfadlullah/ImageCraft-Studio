@@ -1,5 +1,6 @@
 package com.example.engine.ai
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -37,6 +38,7 @@ import kotlin.math.min
  */
 class EmbeddedDiffusionServer(
     private val modelsDir: java.io.File? = null,
+    private val appContext: Context? = null,
     private val preferredPort: Int = 7860
 ) {
 
@@ -45,7 +47,9 @@ class EmbeddedDiffusionServer(
     }
 
     private val onDeviceEngine: OnDeviceDiffusionEngine? by lazy {
-        modelsDir?.let { OnDeviceDiffusionEngine(it) }
+        val dir = modelsDir
+        val ctx = appContext
+        if (dir != null && ctx != null) OnDeviceDiffusionEngine(ctx, dir) else null
     }
 
     @Volatile
