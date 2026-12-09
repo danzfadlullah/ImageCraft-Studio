@@ -12,6 +12,7 @@ import com.example.data.local.ProjectEntity
 import com.example.data.local.ProjectRepository
 import com.example.engine.ai.AuthSessionManager
 import com.example.engine.ai.DeviceProfiler
+import com.example.engine.ai.EmbeddedDiffusionServer
 import com.example.engine.ai.ModelHubRepository
 import com.example.BuildConfig
 import com.example.engine.image.LocalPromptImageEngine
@@ -47,7 +48,8 @@ class StudioHubViewModel(
     private val modelHubRepository: ModelHubRepository,
     private val preferencesStore: PreferencesStore,
     private val authSessionManager: AuthSessionManager,
-    private val appUpdateChecker: AppUpdateChecker
+    private val appUpdateChecker: AppUpdateChecker,
+    private val embeddedDiffusionServer: EmbeddedDiffusionServer
 ) : ViewModel() {
 
     val recentProjects: StateFlow<List<ProjectEntity>> = projectRepository.observeAllProjects()
@@ -87,6 +89,11 @@ class StudioHubViewModel(
 
     init {
         checkForUpdates()
+        viewModelScope.launch {
+            embeddedDiffusionServer.baseUrl?.let { url ->
+                runCatching { modelHubRepository.ensureEmbeddedDiffusionServer(url) }
+            }
+        }
     }
 
     fun checkForUpdates(force: Boolean = false) {

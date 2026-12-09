@@ -16,6 +16,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -375,6 +376,35 @@ class ModelHubRepository(
             installedModelDao.upsertModel(entity)
             entity.toDomain()
         }
+    }
+
+    /**
+     * Registers the in-app loopback diffusion server once, so prompt-based
+     * generation works offline without any external WebUI/ComfyUI host.
+     * Idempotent; never disturbs the currently active model.
+     */
+    suspend fun ensureEmbeddedDiffusionServer(baseUrl: String) = withContext(Dispatchers.IO) {
+        val existing = installedModelDao.observeAllModels().first()
+        if (existing.any {
+                it.format == ModelFormat.A1111_SERVER.name && it.localPathOrEndpoint == baseUrl
+            }
+        ) {
+            return@withContext
+        }
+        installedModelDao.upsertModel(
+            InstalledModelEntity(
+                id = "embedded-sd-server",
+                displayName = "Embedded SD Server (in-app)",
+                source = ModelSource.LOCAL_ENDPOINT.name,
+                format = ModelFormat.A1111_SERVER.name,
+                repoOrOrigin = "embedded-procedural",
+                localPathOrEndpoint = baseUrl,
+                sizeBytes = 0L,
+                minRamGb = 0.5,
+                isActive = false,
+                addedAtMillis = System.currentTimeMillis()
+            )
+        )
     }
 
     private fun inferFormatFromName(name: String): ModelFormat? {

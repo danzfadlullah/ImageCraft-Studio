@@ -8,6 +8,7 @@ import com.example.data.local.PreferencesStore
 import com.example.data.local.ProjectRepository
 import com.example.engine.ai.AuthSessionManager
 import com.example.engine.ai.CloudGeminiClient
+import com.example.engine.ai.EmbeddedDiffusionServer
 import com.example.engine.ai.LocalDiffusionClient
 import com.example.engine.ai.LocalLlmRunner
 import com.example.engine.ai.ModelHubRepository
@@ -33,6 +34,7 @@ class AppContainer(context: Context) {
     val localLlmRunner = LocalLlmRunner(appContext)
     val cloudGeminiClient = CloudGeminiClient()
     val localDiffusionClient = LocalDiffusionClient()
+    val embeddedDiffusionServer = EmbeddedDiffusionServer().also { it.start() }
     val appUpdateChecker = AppUpdateChecker(appContext)
 
     val viewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
@@ -46,7 +48,8 @@ class AppContainer(context: Context) {
                         modelHubRepository = modelHubRepository,
                         preferencesStore = preferencesStore,
                         authSessionManager = authSessionManager,
-                        appUpdateChecker = appUpdateChecker
+                        appUpdateChecker = appUpdateChecker,
+                        embeddedDiffusionServer = embeddedDiffusionServer
                     ) as T
                 modelClass.isAssignableFrom(ModelHubViewModel::class.java) ->
                     ModelHubViewModel(
