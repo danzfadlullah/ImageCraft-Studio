@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material3.AlertDialog
@@ -122,7 +123,7 @@ fun AiModelHubScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showTokenDialog by remember { mutableStateOf(false) }
     var showCustomUrlDialog by remember { mutableStateOf(false) }
-    var showEndpointDialog by remember { mutableStateOf(false) }
+    var endpointDialogFormat by remember { mutableStateOf<ModelFormat?>(null) }
     var showPersonalKeyDialog by remember { mutableStateOf(false) }
 
     val modelFilePicker = rememberLauncherForActivityResult(
@@ -345,7 +346,8 @@ fun AiModelHubScreen(
                         modelFilePicker.launch(arrayOf("*/*"))
                     },
                     onOpenCustomUrlDialog = { showCustomUrlDialog = true },
-                    onOpenEndpointDialog = { showEndpointDialog = true },
+                    onOpenEndpointDialog = { endpointDialogFormat = ModelFormat.OPENAI_ENDPOINT },
+                    onOpenDiffusionDialog = { endpointDialogFormat = ModelFormat.A1111_SERVER },
                     onActivateModel = onActivateModel,
                     onDeactivateModels = onDeactivateModels,
                     onDeleteModel = onDeleteModel
@@ -396,11 +398,12 @@ fun AiModelHubScreen(
         )
     }
 
-    if (showEndpointDialog) {
+    endpointDialogFormat?.let { initialFormat ->
         LocalEndpointDialog(
-            onDismiss = { showEndpointDialog = false },
+            initialFormat = initialFormat,
+            onDismiss = { endpointDialogFormat = null },
             onConfirm = { name, url, model, format ->
-                showEndpointDialog = false
+                endpointDialogFormat = null
                 onRegisterEndpoint(name, url, model, format)
             }
         )
@@ -766,6 +769,7 @@ private fun ExternalAndInstalledTab(
     onPickLocalFile: () -> Unit,
     onOpenCustomUrlDialog: () -> Unit,
     onOpenEndpointDialog: () -> Unit,
+    onOpenDiffusionDialog: () -> Unit,
     onActivateModel: (String) -> Unit,
     onDeactivateModels: () -> Unit,
     onDeleteModel: (InstalledAiModel) -> Unit
@@ -820,6 +824,18 @@ private fun ExternalAndInstalledTab(
                     Icon(Icons.Default.SettingsEthernet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.action_connect_endpoint_diffusion))
+                }
+                OutlinedButton(
+                    onClick = onOpenDiffusionDialog,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("connect_sd_server_button"),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.action_connect_sd_server))
                 }
             }
         }
@@ -1172,13 +1188,38 @@ private fun CustomUrlImportDialog(
 
 @Composable
 private fun LocalEndpointDialog(
+    initialFormat: ModelFormat = ModelFormat.OPENAI_ENDPOINT,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String, ModelFormat) -> Unit
 ) {
-    var format by remember { mutableStateOf(ModelFormat.OPENAI_ENDPOINT) }
-    var name by remember { mutableStateOf("Local Ollama / llama.cpp") }
-    var url by remember { mutableStateOf("http://127.0.0.1:11434/v1") }
-    var modelId by remember { mutableStateOf("qwen2.5:1.5b") }
+    var format by remember { mutableStateOf(initialFormat) }
+    var name by remember {
+        mutableStateOf(
+            when (initialFormat) {
+                ModelFormat.A1111_SERVER -> "Local SD WebUI (A1111)"
+                ModelFormat.COMFYUI_SERVER -> "Local ComfyUI"
+                else -> "Local Ollama / llama.cpp"
+            }
+        )
+    }
+    var url by remember {
+        mutableStateOf(
+            when (initialFormat) {
+                ModelFormat.A1111_SERVER -> "http://127.0.0.1:7860"
+                ModelFormat.COMFYUI_SERVER -> "http://127.0.0.1:8188"
+                else -> "http://127.0.0.1:11434/v1"
+            }
+        )
+    }
+    var modelId by remember {
+        mutableStateOf(
+            when (initialFormat) {
+                ModelFormat.A1111_SERVER -> "sd-inpaint"
+                ModelFormat.COMFYUI_SERVER -> "comfy-workflow"
+                else -> "qwen2.5:1.5b"
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,

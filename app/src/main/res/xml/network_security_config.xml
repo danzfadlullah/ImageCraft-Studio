@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Local AI servers (Ollama / SD WebUI / ComfyUI) are user-entered endpoints,
+  typically plain HTTP on loopback or the home LAN where HTTPS certificates
+  are not available. Cloud endpoints configured by the user keep using
+  HTTPS by default; this config only removes the platform cleartext block.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
