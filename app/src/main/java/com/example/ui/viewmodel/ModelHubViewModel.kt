@@ -18,7 +18,6 @@ import com.example.model.HfRepoFile
 import com.example.model.ImageModelSpec
 import com.example.model.InstalledAiModel
 import com.example.model.ModelFormat
-import com.example.model.RecommendedModelSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,9 +30,8 @@ import kotlinx.coroutines.launch
 
 data class ModelHubUiState(
     val deviceProfile: DeviceCapabilityProfile,
-    val recommendations: List<RecommendedModelSpec>,
     val imageModels: List<ImageModelSpec> = emptyList(),
-    val searchQuery: String = "litert",
+    val searchQuery: String = "stable diffusion tflite",
     val isSearching: Boolean = false,
     val searchResults: List<HfModelSummary> = emptyList(),
     val selectedRepoId: String? = null,
@@ -57,7 +55,6 @@ class ModelHubViewModel(
     private val _uiState = MutableStateFlow(
         ModelHubUiState(
             deviceProfile = initialProfile,
-            recommendations = DeviceProfiler.curatedRecommendations(initialProfile),
             imageModels = DeviceProfiler.curatedImageModels(initialProfile)
         )
     )
@@ -81,7 +78,6 @@ class ModelHubViewModel(
         _uiState.update {
             it.copy(
                 deviceProfile = profile,
-                recommendations = DeviceProfiler.curatedRecommendations(profile),
                 imageModels = DeviceProfiler.curatedImageModels(profile)
             )
         }
@@ -188,15 +184,6 @@ class ModelHubViewModel(
 
     fun closeRepoFiles() {
         _uiState.update { it.copy(selectedRepoId = null, repoFiles = emptyList()) }
-    }
-
-    fun downloadRecommended(spec: RecommendedModelSpec) {
-        startDownload(
-            repoId = spec.repoId,
-            filePath = spec.fileName,
-            displayName = spec.displayName,
-            minRamGb = spec.minRamGb
-        )
     }
 
     fun downloadImageModel(spec: ImageModelSpec) {
@@ -373,7 +360,7 @@ class ModelHubViewModel(
         displayName: String,
         endpointUrl: String,
         modelId: String,
-        format: ModelFormat = ModelFormat.OPENAI_ENDPOINT
+        format: ModelFormat = ModelFormat.A1111_SERVER
     ) {
         viewModelScope.launch {
             val res = modelHubRepository.registerExternalEndpoint(displayName, endpointUrl, modelId, format)

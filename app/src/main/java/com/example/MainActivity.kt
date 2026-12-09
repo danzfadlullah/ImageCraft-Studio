@@ -187,7 +187,6 @@ class MainActivity : AppCompatActivity() {
                                     onSaveHfToken = { modelVm.saveHfToken(it) },
                                     onInspectRepo = { modelVm.inspectRepoFiles(it) },
                                     onCloseRepoFiles = { modelVm.closeRepoFiles() },
-                                    onDownloadRecommended = { modelVm.downloadRecommended(it) },
                                     onDownloadImageModel = { modelVm.downloadImageModel(it) },
                                     onDownloadRepoFile = { repo, file -> modelVm.downloadRepoFile(repo, file) },
                                     onImportLocalUri = { modelVm.importLocalModel(it) },

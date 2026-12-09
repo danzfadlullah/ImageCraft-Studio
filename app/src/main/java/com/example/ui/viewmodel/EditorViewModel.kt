@@ -656,7 +656,11 @@ class EditorViewModel(
 
         val currentMode = aiExecutionMode.value
         val session = googleSession.value
-        val isOnlineMode = currentMode.isOnline
+        // Hybrid routing: capable devices stay offline; weaker devices with a
+        // cloud session route generation to Cloud Gemini automatically.
+        val deviceSupportsOnDevice = _deviceProfile.value.totalRamGb >= 6.0 &&
+            _deviceProfile.value.supportedAbis.any { it.contains("64") }
+        val isOnlineMode = currentMode.isOnline || (!deviceSupportsOnDevice && session.isSignedIn)
 
         if (isOnlineMode && !session.isSignedIn) {
             val authErr = EditorChatMessage(

@@ -101,7 +101,7 @@ class ModelHubRepository(
     ): Result<List<HfModelSummary>> = withContext(Dispatchers.IO) {
         runCatching {
             val auth = hfToken?.trim()?.takeIf { it.isNotEmpty() }?.let { "Bearer $it" }
-            val effectiveQuery = query.trim().ifEmpty { "litertlm" }
+            val effectiveQuery = query.trim().ifEmpty { "stable diffusion tflite" }
             val resp = hfApi.searchModels(query = effectiveQuery, limit = 25, authHeader = auth)
             if (!resp.isSuccessful) {
                 throw IllegalStateException("Hugging Face HTTP ${resp.code()}")
@@ -202,7 +202,7 @@ class ModelHubRepository(
                 throw e
             }
 
-            val format = inferFormatFromName(cleanFileName) ?: ModelFormat.LITERTLM
+            val format = inferFormatFromName(cleanFileName) ?: ModelFormat.TFLITE
             val id = UUID.randomUUID().toString()
             val entity = InstalledModelEntity(
                 id = id,
@@ -230,9 +230,9 @@ class ModelHubRepository(
         onProgress: (DownloadProgress) -> Unit
     ): Result<InstalledAiModel> = withContext(Dispatchers.IO) {
         runCatching {
-            val fileName = resolveFileName(uri) ?: "custom_model.litertlm"
+            val fileName = resolveFileName(uri) ?: "custom_model.tflite"
             val format = inferFormatFromName(fileName)
-                ?: throw IllegalArgumentException("Unsupported model format. Use .litertlm, .task, .gguf, .tflite, or .onnx")
+                ?: throw IllegalArgumentException("Unsupported model format. Use .tflite or .onnx diffusion models")
 
             val targetFile = File(modelsDir, "${System.currentTimeMillis()}_$fileName")
             val totalBytes = resolveFileSize(uri)
@@ -286,8 +286,8 @@ class ModelHubRepository(
             require(trimmedUrl.startsWith("https://") || trimmedUrl.startsWith("http://")) {
                 "URL must start with http:// or https://"
             }
-            val inferredName = trimmedUrl.substringAfterLast("/").substringBefore("?").ifBlank { "external_model.litertlm" }
-            val format = inferFormatFromName(inferredName) ?: ModelFormat.GGUF
+            val inferredName = trimmedUrl.substringAfterLast("/").substringBefore("?").ifBlank { "external_model.tflite" }
+            val format = inferFormatFromName(inferredName) ?: ModelFormat.TFLITE
 
             val request = Request.Builder().url(trimmedUrl).build()
             val response = okHttpClient.newCall(request).execute()
@@ -415,18 +415,21 @@ class ModelHubRepository(
     }
 
     /**
-     * Registers an external OpenAI-compatible local runtime endpoint (e.g., Termux llama.cpp or Ollama).
+     * Registers an external local Stable Diffusion server endpoint (SD WebUI / ComfyUI).
      */
     suspend fun registerExternalEndpoint(
         displayName: String,
         endpointUrl: String,
         modelIdentifier: String,
-        format: ModelFormat = ModelFormat.OPENAI_ENDPOINT
+        format: ModelFormat = ModelFormat.A1111_SERVER
     ): Result<InstalledAiModel> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = endpointUrl.trim().trimEnd('/')
             require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
                 "Endpoint must start with http:// or https://"
+            }
+            require(format == ModelFormat.A1111_SERVER || format == ModelFormat.COMFYUI_SERVER) {
+                "Only Stable Diffusion (WebUI/ComfyUI) endpoints are supported"
             }
             val cleanModel = modelIdentifier.trim().ifBlank { "local-model" }
             val id = UUID.randomUUID().toString()
@@ -482,9 +485,6 @@ class ModelHubRepository(
     private fun inferFormatFromName(name: String): ModelFormat? {
         val lower = name.lowercase()
         return when {
-            lower.endsWith(".litertlm") -> ModelFormat.LITERTLM
-            lower.endsWith(".task") -> ModelFormat.MEDIAPIPE_TASK
-            lower.endsWith(".gguf") -> ModelFormat.GGUF
             lower.endsWith(".tflite") -> ModelFormat.TFLITE
             lower.endsWith(".onnx") -> ModelFormat.ONNX
             else -> null
@@ -517,7 +517,7 @@ class ModelHubRepository(
         id = id,
         displayName = displayName,
         source = runCatching { ModelSource.valueOf(source) }.getOrDefault(ModelSource.LOCAL_FILE),
-        format = runCatching { ModelFormat.valueOf(format) }.getOrDefault(ModelFormat.LITERTLM),
+        format = runCatching { ModelFormat.valueOf(format) }.getOrDefault(ModelFormat.TFLITE),
         repoOrOrigin = repoOrOrigin,
         localPathOrEndpoint = localPathOrEndpoint,
         sizeBytes = sizeBytes,

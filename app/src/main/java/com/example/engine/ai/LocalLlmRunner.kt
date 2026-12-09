@@ -5,12 +5,6 @@ import android.util.Log
 import com.example.model.AiStudioRecipe
 import com.example.model.InstalledAiModel
 import com.example.model.ModelFormat
-import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.Contents
-import com.google.ai.edge.litertlm.ConversationConfig
-import com.google.ai.edge.litertlm.Engine
-import com.google.ai.edge.litertlm.EngineConfig
-import com.google.ai.edge.litertlm.SamplerConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
@@ -32,172 +26,16 @@ data class LlmInferenceOutput(
 
 class LocalLlmRunner(private val context: Context) {
 
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
-    private val recipeAdapter = moshi.adapter(AiStudioRecipe::class.java)
-
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .build()
-    }
-
-    private var cachedEngine: Engine? = null
-    private var cachedModelPath: String? = null
-
     suspend fun generateStudioRecipe(
         userGoal: String,
         activeModel: InstalledAiModel?
     ): LlmInferenceOutput = withContext(Dispatchers.IO) {
-        if (activeModel != null) {
-            when (activeModel.format) {
-                ModelFormat.LITERTLM, ModelFormat.MEDIAPIPE_TASK -> {
-                    val file = File(activeModel.localPathOrEndpoint)
-                    if (file.exists()) {
-                        val llmResult = runCatching {
-                            inferWithLiteRtLm(file, userGoal)
-                        }
-                        llmResult.getOrNull()?.let { recipe ->
-                            return@withContext LlmInferenceOutput(
-                                recipe = recipe,
-                                engineLabel = activeModel.displayName,
-                                usedExternalLlm = true
-                            )
-                        }
-                        Log.w("LocalLlmRunner", "LiteRT-LM inference fallback: ${llmResult.exceptionOrNull()?.message}")
-                    }
-                }
-                ModelFormat.OPENAI_ENDPOINT -> {
-                    val endpointResult = runCatching {
-                        inferWithOpenAiEndpoint(
-                            baseUrl = activeModel.localPathOrEndpoint,
-                            modelId = activeModel.repoOrOrigin,
-                            userGoal = userGoal
-                        )
-                    }
-                    endpointResult.getOrNull()?.let { recipe ->
-                        return@withContext LlmInferenceOutput(
-                            recipe = recipe,
-                            engineLabel = activeModel.displayName,
-                            usedExternalLlm = true
-                        )
-                    }
-                    Log.w("LocalLlmRunner", "Local endpoint fallback: ${endpointResult.exceptionOrNull()?.message}")
-                }
-                ModelFormat.GGUF, ModelFormat.TFLITE, ModelFormat.ONNX,
-                ModelFormat.A1111_SERVER, ModelFormat.COMFYUI_SERVER -> {
-                    // Weight or diffusion server registered; handled by upscaler/diffusion router or built-in assistant
-                }
-            }
-        }
-
-        val heuristic = buildHeuristicRecipe(userGoal)
+        // Local LLM inference removed: grading recipes are heuristic-only.
         LlmInferenceOutput(
-            recipe = heuristic,
-            engineLabel = activeModel?.displayName ?: "ImageCraft Built-In Engine",
+            recipe = buildHeuristicRecipe(userGoal),
+            engineLabel = "ImageCraft Built-In Engine",
             usedExternalLlm = false
         )
-    }
-
-    private suspend fun inferWithLiteRtLm(modelFile: File, userGoal: String): AiStudioRecipe? {
-        val engine = synchronized(this) {
-            if (cachedModelPath != modelFile.absolutePath || cachedEngine == null) {
-                cachedEngine?.close()
-                val config = EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.CPU(),
-                    cacheDir = context.cacheDir.absolutePath
-                )
-                cachedEngine = Engine(config).apply { initialize() }
-                cachedModelPath = modelFile.absolutePath
-            }
-            cachedEngine!!
-        }
-
-        val systemText = """
-            You are an expert photo colorist inside ImageCraft Studio.
-            Given a user's visual goal, reply ONLY with valid JSON matching:
-            {"summary":"...","exposure":0.0,"contrast":0.0,"highlights":0.0,"shadows":0.0,"saturation":0.0,"vibrance":0.0,"temperature":0.0,"sharpness":0.3,"filterPreset":"NONE|CINEMATIC_TEAL_ORANGE|MONOCHROME_NOIR|KODAK_WARM|FUJI_VELVET|CYBER_NEON|MATTE_EDITORIAL|BLEACH_BYPASS","enhancedPrompt":"rich art prompt"}
-            Ranges: exposure [-1.0,1.0], others [-0.8,0.8], sharpness [0.0,1.0].
-        """.trimIndent()
-
-        val conv = engine.createConversation(
-            ConversationConfig(
-                systemInstruction = Contents.of(systemText),
-                samplerConfig = SamplerConfig(temperature = 0.35, topK = 32, topP = 0.95)
-            )
-        )
-
-        val sb = StringBuilder()
-        conv.sendMessageAsync(Contents.of(userGoal)).collect { message ->
-            sb.append(message.toString())
-        }
-        conv.close()
-
-        return parseRecipeJson(sb.toString(), fallbackGoal = userGoal)
-    }
-
-    private fun inferWithOpenAiEndpoint(
-        baseUrl: String,
-        modelId: String,
-        userGoal: String
-    ): AiStudioRecipe? {
-        val payload = JSONObject().apply {
-            put("model", modelId)
-            put("temperature", 0.35)
-            put("messages", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("role", "system")
-                    put(
-                        "content",
-                        "Respond ONLY with JSON: {summary, exposure, contrast, highlights, shadows, saturation, vibrance, temperature, sharpness, filterPreset, enhancedPrompt}."
-                    )
-                })
-                put(JSONObject().apply {
-                    put("role", "user")
-                    put("content", userGoal)
-                })
-            })
-        }
-
-        val targetUrl = if (baseUrl.endsWith("/v1")) {
-            "$baseUrl/chat/completions"
-        } else {
-            "$baseUrl/v1/chat/completions"
-        }
-
-        val request = Request.Builder()
-            .url(targetUrl)
-            .post(payload.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-
-        httpClient.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            val raw = resp.body?.string() ?: return null
-            val root = JSONObject(raw)
-            val content = root.optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-                ?.optString("content")
-                .orEmpty()
-            return parseRecipeJson(content, fallbackGoal = userGoal)
-        }
-    }
-
-    private fun parseRecipeJson(raw: String, fallbackGoal: String): AiStudioRecipe? {
-        val start = raw.indexOf('{')
-        val end = raw.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        val slice = raw.substring(start, end + 1)
-        return runCatching {
-            recipeAdapter.fromJson(slice)
-        }.getOrNull()?.let { recipe ->
-            recipe.copy(
-                enhancedPrompt = recipe.enhancedPrompt.ifBlank { fallbackGoal }
-            )
-        }
     }
 
     private fun buildHeuristicRecipe(goal: String): AiStudioRecipe {
@@ -424,10 +262,6 @@ class LocalLlmRunner(private val context: Context) {
     }
 
     fun release() {
-        synchronized(this) {
-            cachedEngine?.close()
-            cachedEngine = null
-            cachedModelPath = null
-        }
+        // No native LLM engine remains to release.
     }
 }

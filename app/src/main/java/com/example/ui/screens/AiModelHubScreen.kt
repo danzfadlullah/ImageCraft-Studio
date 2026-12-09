@@ -86,7 +86,6 @@ import com.example.model.HfRepoFile
 import com.example.model.InstalledAiModel
 import com.example.model.ImageModelSpec
 import com.example.model.ModelFormat
-import com.example.model.RecommendedModelSpec
 import com.example.ui.theme.LocalStudioUiConfig
 import com.example.ui.viewmodel.ModelHubUiState
 
@@ -103,7 +102,6 @@ fun AiModelHubScreen(
     onSaveHfToken: (String) -> Unit,
     onInspectRepo: (String) -> Unit,
     onCloseRepoFiles: () -> Unit,
-    onDownloadRecommended: (RecommendedModelSpec) -> Unit,
     onDownloadImageModel: (ImageModelSpec) -> Unit,
     onDownloadRepoFile: (String, HfRepoFile) -> Unit,
     onImportLocalUri: (android.net.Uri) -> Unit,
@@ -310,7 +308,7 @@ fun AiModelHubScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text(stringResource(R.string.tab_recommended), maxLines = 1) }
+                    text = { Text(stringResource(R.string.tab_image), maxLines = 1) }
                 )
                 Tab(
                     selected = selectedTab == 1,
@@ -327,19 +325,14 @@ fun AiModelHubScreen(
                     onClick = { selectedTab = 2 },
                     text = { Text(stringResource(R.string.tab_external_installed), maxLines = 1) }
                 )
-                Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    text = { Text(stringResource(R.string.tab_image), maxLines = 1) }
-                )
             }
 
             when (selectedTab) {
-                0 -> RecommendedModelsTab(
+                0 -> ImageModelsTab(
                     profile = uiState.deviceProfile,
-                    recommendations = uiState.recommendations,
+                    imageModels = uiState.imageModels,
                     installedModels = installedModels,
-                    onDownload = onDownloadRecommended
+                    onDownload = onDownloadImageModel
                 )
                 1 -> HuggingFaceBrowserTab(
                     uiState = uiState,
@@ -353,17 +346,10 @@ fun AiModelHubScreen(
                         modelFilePicker.launch(arrayOf("*/*"))
                     },
                     onOpenCustomUrlDialog = { showCustomUrlDialog = true },
-                    onOpenEndpointDialog = { endpointDialogFormat = ModelFormat.OPENAI_ENDPOINT },
                     onOpenDiffusionDialog = { endpointDialogFormat = ModelFormat.A1111_SERVER },
                     onActivateModel = onActivateModel,
                     onDeactivateModels = onDeactivateModels,
                     onDeleteModel = onDeleteModel
-                )
-                3 -> ImageModelsTab(
-                    profile = uiState.deviceProfile,
-                    imageModels = uiState.imageModels,
-                    installedModels = installedModels,
-                    onDownload = onDownloadImageModel
                 )
             }
         }
@@ -601,92 +587,6 @@ private fun DeviceProfileCard(
 }
 
 @Composable
-private fun RecommendedModelsTab(
-    profile: DeviceCapabilityProfile,
-    recommendations: List<RecommendedModelSpec>,
-    installedModels: List<InstalledAiModel>,
-    onDownload: (RecommendedModelSpec) -> Unit
-) {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(recommendations, key = { it.id }) { spec ->
-            val rating = DeviceProfiler.rateCompatibility(
-                profile = profile,
-                sizeBytes = spec.sizeMb * 1024L * 1024L,
-                minRamGb = spec.minRamGb
-            )
-            val alreadyInstalled = installedModels.any { it.repoOrOrigin == spec.repoId }
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = spec.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${spec.repoId} • ${spec.quantization} • ${spec.sizeMb} MB",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        RatingBadge(rating = rating)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.min_ram_label, spec.minRamGb.toString()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = { onDownload(spec) },
-                            enabled = !alreadyInstalled,
-                            modifier = Modifier.testTag("download_rec_${spec.id}"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (alreadyInstalled) Icons.Default.CheckCircle else Icons.Default.CloudDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (alreadyInstalled) {
-                                    stringResource(R.string.status_installed)
-                                } else {
-                                    stringResource(R.string.action_download)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ImageModelsTab(
     profile: DeviceCapabilityProfile,
     imageModels: List<ImageModelSpec>,
@@ -879,7 +779,6 @@ private fun ExternalAndInstalledTab(
     installedModels: List<InstalledAiModel>,
     onPickLocalFile: () -> Unit,
     onOpenCustomUrlDialog: () -> Unit,
-    onOpenEndpointDialog: () -> Unit,
     onOpenDiffusionDialog: () -> Unit,
     onActivateModel: (String) -> Unit,
     onDeactivateModels: () -> Unit,
@@ -923,18 +822,6 @@ private fun ExternalAndInstalledTab(
                     Icon(Icons.Default.Link, contentDescription = null, tint = uiConfig.accentGold)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.action_import_custom_url))
-                }
-                OutlinedButton(
-                    onClick = onOpenEndpointDialog,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("connect_local_endpoint_button"),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Icon(Icons.Default.SettingsEthernet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_connect_endpoint_diffusion))
                 }
                 OutlinedButton(
                     onClick = onOpenDiffusionDialog,
@@ -1299,7 +1186,7 @@ private fun CustomUrlImportDialog(
 
 @Composable
 private fun LocalEndpointDialog(
-    initialFormat: ModelFormat = ModelFormat.OPENAI_ENDPOINT,
+    initialFormat: ModelFormat = ModelFormat.A1111_SERVER,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String, ModelFormat) -> Unit
 ) {
@@ -1309,7 +1196,7 @@ private fun LocalEndpointDialog(
             when (initialFormat) {
                 ModelFormat.A1111_SERVER -> "Local SD WebUI (A1111)"
                 ModelFormat.COMFYUI_SERVER -> "Local ComfyUI"
-                else -> "Local Ollama / llama.cpp"
+                else -> "Local SD WebUI (A1111)"
             }
         )
     }
@@ -1318,7 +1205,7 @@ private fun LocalEndpointDialog(
             when (initialFormat) {
                 ModelFormat.A1111_SERVER -> "http://127.0.0.1:7860"
                 ModelFormat.COMFYUI_SERVER -> "http://127.0.0.1:8188"
-                else -> "http://127.0.0.1:11434/v1"
+                else -> "http://127.0.0.1:7860"
             }
         )
     }
@@ -1327,7 +1214,7 @@ private fun LocalEndpointDialog(
             when (initialFormat) {
                 ModelFormat.A1111_SERVER -> "sd-inpaint"
                 ModelFormat.COMFYUI_SERVER -> "comfy-workflow"
-                else -> "qwen2.5:1.5b"
+                else -> "sd-inpaint"
             }
         )
     }
@@ -1339,16 +1226,6 @@ private fun LocalEndpointDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = format == ModelFormat.OPENAI_ENDPOINT,
-                        onClick = {
-                            format = ModelFormat.OPENAI_ENDPOINT
-                            name = "Local Ollama / llama.cpp"
-                            url = "http://127.0.0.1:11434/v1"
-                            modelId = "qwen2.5:1.5b"
-                        },
-                        label = { Text("Ollama / LLM") }
-                    )
                     FilterChip(
                         selected = format == ModelFormat.A1111_SERVER,
                         onClick = {

@@ -67,12 +67,8 @@ enum class ModelSource {
 }
 
 enum class ModelFormat {
-    LITERTLM,
-    MEDIAPIPE_TASK,
-    GGUF,
     TFLITE,
     ONNX,
-    OPENAI_ENDPOINT,
     A1111_SERVER,
     COMFYUI_SERVER
 }
@@ -84,32 +80,6 @@ enum class CompatibilityRating {
     UNSUPPORTED_ABI
 }
 
-data class RecommendedModelSpec(
-    val id: String,
-    val displayName: String,
-    val repoId: String,
-    val fileName: String,
-    val family: String,
-    val parameterCount: String,
-    val quantization: String,
-    val format: ModelFormat,
-    val sizeMb: Long,
-    val minRamGb: Double,
-    val gatedRepo: Boolean,
-    val summaryKey: String
-)
-
-/** A downloadable on-device text-to-image model set (multiple files). */
-data class ImageModelSpec(
-    val id: String,
-    val displayName: String,
-    val repoId: String,
-    val files: List<String>,
-    val tokenizerRepoId: String = "openai/clip-vit-large-patch14",
-    val sizeMb: Long,
-    val minRamGb: Double,
-    val summary: String
-)
 
 data class HfModelSummary(
     val id: String,
