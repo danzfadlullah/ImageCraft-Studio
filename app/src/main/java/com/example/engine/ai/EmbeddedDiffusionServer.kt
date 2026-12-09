@@ -222,7 +222,7 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
         val out = ByteArrayOutputStream()
         while (true) {
             val b = input.read()
-            if (b < 0) return if (out.size() == 0) null else out.toString(Charsets.ISO_8859_1.name)
+            if (b < 0) return if (out.size() == 0) null else String(out.toByteArray(), Charsets.ISO_8859_1)
             if (b == '\n'.code) break
             if (b != '\r'.code) out.write(b)
         }
