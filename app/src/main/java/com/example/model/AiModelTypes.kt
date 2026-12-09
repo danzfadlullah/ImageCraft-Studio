@@ -79,7 +79,17 @@ enum class CompatibilityRating {
     HEAVY,
     UNSUPPORTED_ABI
 }
-
+/** A downloadable on-device text-to-image model set (multiple files). */
+data class ImageModelSpec(
+    val id: String,
+    val displayName: String,
+    val repoId: String,
+    val files: List<String>,
+    val tokenizerRepoId: String = "openai/clip-vit-large-patch14",
+    val sizeMb: Long,
+    val minRamGb: Double,
+    val summary: String
+)
 
 data class HfModelSummary(
     val id: String,
