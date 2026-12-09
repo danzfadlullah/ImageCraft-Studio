@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.imagecraft.kmpqzx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
-    versionName = "1.0.20"
+    versionCode = 22
+    versionName = "1.0.21"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -134,6 +134,7 @@ dependencies {
   implementation(libs.litert.api)
   implementation(libs.litert.gpu)
   implementation(libs.litert.npu.runtime.mediatek)
+  implementation(libs.litert.npu.runtime.qualcomm)
   implementation(libs.play.services.auth)
   implementation(libs.mlkit.segmentation.selfie)
   implementation(libs.kotlinx.coroutines.android)
