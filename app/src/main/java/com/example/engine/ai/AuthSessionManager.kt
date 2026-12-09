@@ -268,7 +268,7 @@ class AuthSessionManager(
             activity.startActivityForResult(client.signInIntent, LEGACY_SIGN_IN_REQUEST_CODE)
             val account = withTimeoutOrNull(120_000) { deferred.await() } ?: return null
             val idToken = account.idToken ?: return null
-            exchangeGoogleIdToken(auth, idToken).getOrThrow()
+            Result.success(exchangeGoogleIdToken(auth, idToken).getOrThrow())
         }.getOrNull()
     }
 
