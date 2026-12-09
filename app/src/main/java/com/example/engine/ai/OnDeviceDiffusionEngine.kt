@@ -34,7 +34,8 @@ data class GenerationConfig(
     val steps: Int = 16,
     val guidanceScale: Float = 7.5f,
     val allowFp16: Boolean = true,
-    val preset: GenerationPreset = GenerationPreset.BALANCED
+    val preset: GenerationPreset = GenerationPreset.BALANCED,
+    val experimentalFixedBatch: Boolean = false
 ) {
     companion object {
         val DEFAULT = GenerationConfig()
@@ -270,6 +271,21 @@ class OnDeviceDiffusionEngine(
     suspend fun generate(
         prompt: String,
         config: GenerationConfig = GenerationConfig.DEFAULT
+    ): Result<Bitmap> {
+        if (config.experimentalFixedBatch && isFixedSetAvailable()) {
+            val fixed = generateFixed(prompt, config)
+            if (fixed.isSuccess) return fixed
+            AppLogger.w(
+                TAG,
+                "fixed-batch pipeline failed, falling back to dynamic: ${fixed.exceptionOrNull()?.message}"
+            )
+        }
+        return generateDynamic(prompt, config)
+    }
+
+    private suspend fun generateDynamic(
+        prompt: String,
+        config: GenerationConfig = GenerationConfig.DEFAULT
     ): Result<Bitmap> = withContext(Dispatchers.Default) {
         runCatching {
             require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
@@ -420,11 +436,188 @@ class OnDeviceDiffusionEngine(
         return bitmap
     }
 
+
+    private fun isFixedSetAvailable(): Boolean =
+        File(modelsDir, TEXT_ENCODER_FIXED_FILE).exists() &&
+            File(modelsDir, DIFFUSION_FIRST_FIXED_FILE).exists() &&
+            File(modelsDir, DIFFUSION_SECOND_FIXED_FILE).exists() &&
+            File(modelsDir, DECODER_FIXED_FILE).exists() &&
+            tokenizerVocabFile() != null && tokenizerMergesFile() != null
+
+    /**
+     * Experimental static-shape pipeline: split UNet (first/second) from the
+     * fixed-batch export, run as one batched cond+uncond call per step.
+     * Static shapes are what GPU/NPU backends can JIT-compile, unlike the
+     * dynamic models. Any failure falls back to [generateDynamic].
+     */
+    private suspend fun generateFixed(
+        prompt: String,
+        config: GenerationConfig
+    ): Result<Bitmap> = withContext(Dispatchers.Default) {
+        runCatching {
+            TelemetryMonitor.onGenerationStarted(prompt, totalSteps = config.steps)
+            val tok = getTokenizer()
+            val checker = object : NpuCompatibilityChecker {
+                override fun isDeviceSupported(): Boolean =
+                    NpuCompatibilityChecker.Default.isDeviceSupported() ||
+                        (Build.SOC_MANUFACTURER.trim().equals("Intel", ignoreCase = true) &&
+                            Build.SUPPORTED_ABIS.any { it.equals("x86_64", ignoreCase = true) })
+            }
+            val env = Environment.create(BuiltinNpuAcceleratorProvider(context, checker))
+            try {
+                val accelerators = acceleratorsFor(config)
+                AppLogger.i(TAG, "fixed-batch generation accelerators=$accelerators")
+                val textRunner = CompiledRunner(
+                    createCompiledWithFallback(
+                        File(modelsDir, TEXT_ENCODER_FIXED_FILE), setOf(Accelerator.CPU), env
+                    )
+                )
+                val decoderRunner = CompiledRunner(
+                    createCompiledWithFallback(
+                        File(modelsDir, DECODER_FIXED_FILE), setOf(Accelerator.CPU), env
+                    )
+                )
+                val firstModel = createCompiledWithFallback(
+                    File(modelsDir, DIFFUSION_FIRST_FIXED_FILE), accelerators, env
+                )
+                val secondModel = createCompiledWithFallback(
+                    File(modelsDir, DIFFUSION_SECOND_FIXED_FILE), accelerators, env
+                )
+                val firstInContext = firstModel.createInputBuffer(FIRST_INPUT_CONTEXT)
+                val firstInLatent = firstModel.createInputBuffer(FIRST_INPUT_LATENT)
+                val firstInTemb = firstModel.createInputBuffer(FIRST_INPUT_TEMB)
+                val firstOutBuffers = DIFFUSION_OUTPUT_NAMES.map { firstModel.createOutputBuffer(it) }
+                val secondInBuffers = DIFFUSION_INPUT_NAMES.map { secondModel.createInputBuffer(it) }
+                val secondOutBuffers = secondModel.createOutputBuffers()
+                try {
+                    val condTokens = tok.encode(prompt)
+                    val uncondTokens = tok.encode("")
+                    val batchTokens = condTokens + uncondTokens
+                    val positions = IntArray(2 * ClipBpeTokenizer.MAX_LENGTH) { it % ClipBpeTokenizer.MAX_LENGTH }
+                    val ctxBatch = textRunner.run(listOf(batchTokens, positions))
+
+                    val rng = Random(prompt.hashCode().toLong())
+                    var latent = FloatArray(LATENT_COUNT) { rng.nextGaussian().toFloat() }
+                    val alphasCumprod = computeAlphasCumprod()
+                    val timesteps = (1 until 1000 step (1000 / config.steps)).toList()
+                    val alphas = timesteps.map { alphasCumprod[it] }
+                    val guidanceScale = config.guidanceScale
+
+                    for (index in timesteps.indices.reversed()) {
+                        coroutineContext.ensureActive()
+                        val tEmbSingle = timestepEmbedding(timesteps[index].toFloat())
+                        val latentBatch = FloatArray(2 * LATENT_COUNT).also {
+                            latent.copyInto(it, 0)
+                            latent.copyInto(it, LATENT_COUNT)
+                        }
+                        val tEmbBatch = FloatArray(2 * tEmbSingle.size).also {
+                            tEmbSingle.copyInto(it, 0)
+                            tEmbSingle.copyInto(it, tEmbSingle.size)
+                        }
+                        firstInContext.writeFloat(ctxBatch)
+                        firstInLatent.writeFloat(latentBatch)
+                        firstInTemb.writeFloat(tEmbBatch)
+                        firstModel.run(
+                            mapOf(
+                                FIRST_INPUT_CONTEXT to firstInContext,
+                                FIRST_INPUT_LATENT to firstInLatent,
+                                FIRST_INPUT_TEMB to firstInTemb
+                            ),
+                            DIFFUSION_OUTPUT_NAMES.zip(firstOutBuffers).toMap()
+                        )
+                        secondInBuffers.forEachIndexed { i, buffer ->
+                            buffer.writeFloat(firstOutBuffers[i].readFloat())
+                        }
+                        secondModel.run(secondInBuffers, secondOutBuffers)
+                        val out = secondOutBuffers[0].readFloat()
+                        val condOut = out.copyOfRange(0, LATENT_COUNT)
+                        val uncondOut = out.copyOfRange(LATENT_COUNT, 2 * LATENT_COUNT)
+                        val guided = FloatArray(LATENT_COUNT) { i ->
+                            uncondOut[i] + guidanceScale * (condOut[i] - uncondOut[i])
+                        }
+                        val aT = alphas[index]
+                        val aPrev = if (index == 0) 1.0 else alphas[index - 1]
+                        val sqrtAT = sqrt(aT)
+                        val sqrtOneMinusAT = sqrt(1.0 - aT)
+                        val sqrtAPrev = sqrt(aPrev)
+                        val sqrtOneMinusAPrev = sqrt(1.0 - aPrev)
+                        latent = FloatArray(LATENT_COUNT) { i ->
+                            val predX0 = (latent[i] - sqrtOneMinusAT * guided[i]) / sqrtAT
+                            (guided[i] * sqrtOneMinusAPrev + sqrtAPrev * predX0).toFloat()
+                        }
+                        TelemetryMonitor.onGenerationStep(timesteps.size - index)
+                    }
+
+                    val finalBatch = FloatArray(2 * LATENT_COUNT).also {
+                        latent.copyInto(it, 0)
+                        latent.copyInto(it, LATENT_COUNT)
+                    }
+                    val decoded = decoderRunner.run(listOf(finalBatch))
+                    val firstImage = decoded.copyOfRange(0, IMAGE_SIZE * IMAGE_SIZE * 3)
+                    val bitmap = decodedToBitmap(firstImage)
+                    TelemetryMonitor.onGenerationFinished()
+                    AppLogger.i(TAG, "fixed-batch generation done ${bitmap.width}x${bitmap.height}")
+                    bitmap
+                } finally {
+                    runCatching { firstInContext.close() }
+                    runCatching { firstInLatent.close() }
+                    runCatching { firstInTemb.close() }
+                    firstOutBuffers.forEach { runCatching { it.close() } }
+                    secondInBuffers.forEach { runCatching { it.close() } }
+                    secondOutBuffers.forEach { runCatching { it.close() } }
+                    runCatching { firstModel.close() }
+                    runCatching { secondModel.close() }
+                    textRunner.close()
+                    decoderRunner.close()
+                }
+            } finally {
+                runCatching { env.close() }
+            }
+        }
+    }
+
     companion object {
         private const val TAG = "OnDeviceSD"
         const val TEXT_ENCODER_FILE = "sd_text_encoder_dynamic.tflite"
         const val DIFFUSION_FILE = "sd_diffusion_model_dynamic.tflite"
         const val DECODER_FILE = "sd_decoder_dynamic.tflite"
+        const val TEXT_ENCODER_FIXED_FILE = "sd_text_encoder_fixed_batch.tflite"
+        const val DIFFUSION_FIRST_FIXED_FILE = "sd_diffusion_model_first_fixed_batch.tflite"
+        const val DIFFUSION_SECOND_FIXED_FILE = "sd_diffusion_model_second_fixed_batch.tflite"
+        const val DECODER_FIXED_FILE = "sd_decoder_fixed_batch.tflite"
+        private const val FIRST_INPUT_CONTEXT = "serving_default_args_0:0"
+        private const val FIRST_INPUT_LATENT = "serving_default_args_0_1:0"
+        private const val FIRST_INPUT_TEMB = "serving_default_args_0_2:0"
+        private val DIFFUSION_INPUT_NAMES = listOf(
+            "serving_default_args_0:0",
+            "serving_default_args_0_1:0",
+            "serving_default_args_0_2:0",
+            "serving_default_args_0_3:0",
+            "serving_default_args_0_4:0",
+            "serving_default_args_0_5:0",
+            "serving_default_args_0_6:0",
+            "serving_default_args_0_7:0",
+            "serving_default_args_0_8:0",
+            "serving_default_args_0_9:0",
+            "serving_default_args_0_10:0",
+            "serving_default_args_0_11:0",
+            "serving_default_args_0_12:0"
+        )
+        private val DIFFUSION_OUTPUT_NAMES = listOf(
+            "StatefulPartitionedCall:6",
+            "StatefulPartitionedCall:4",
+            "StatefulPartitionedCall:0",
+            "StatefulPartitionedCall:12",
+            "serving_default_input_1:0",
+            "StatefulPartitionedCall:11",
+            "StatefulPartitionedCall:3",
+            "StatefulPartitionedCall:10",
+            "StatefulPartitionedCall:9",
+            "StatefulPartitionedCall:5",
+            "StatefulPartitionedCall:8",
+            "StatefulPartitionedCall:7",
+            "StatefulPartitionedCall:2"
+        )
         private const val IMAGE_SIZE = 512
         private const val LATENT_SIZE = 64
         private const val LATENT_CHANNELS = 4

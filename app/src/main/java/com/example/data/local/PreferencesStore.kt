@@ -49,6 +49,7 @@ class PreferencesStore(private val context: Context) {
         val GEN_STEPS = intPreferencesKey("generation_steps")
         val GEN_GUIDANCE = floatPreferencesKey("generation_guidance")
         val GEN_FP16 = booleanPreferencesKey("generation_allow_fp16")
+        val GEN_EXPERIMENTAL_FIXED = booleanPreferencesKey("generation_experimental_fixed")
     }
 
     private fun personalGeminiKeyFor(uid: String) = stringPreferencesKey("gemini_api_key_$uid")
@@ -91,7 +92,8 @@ class PreferencesStore(private val context: Context) {
             steps = (prefs[Keys.GEN_STEPS] ?: 16).coerceIn(4, 40),
             guidanceScale = (prefs[Keys.GEN_GUIDANCE] ?: 7.5f).coerceIn(1f, 20f),
             allowFp16 = prefs[Keys.GEN_FP16] ?: true,
-            preset = preset
+            preset = preset,
+            experimentalFixedBatch = prefs[Keys.GEN_EXPERIMENTAL_FIXED] ?: false
         )
     }
 
@@ -103,6 +105,7 @@ class PreferencesStore(private val context: Context) {
             prefs[Keys.GEN_STEPS] = config.steps
             prefs[Keys.GEN_GUIDANCE] = config.guidanceScale
             prefs[Keys.GEN_FP16] = config.allowFp16
+            prefs[Keys.GEN_EXPERIMENTAL_FIXED] = config.experimentalFixedBatch
         }
     }
 

@@ -278,6 +278,8 @@
     <string name="gen_threads_auto">Auto</string>
     <string name="gen_steps_format">Steps: %1$d</string>
     <string name="gen_guidance_format">Guidance scale: %1$s</string>
+    <string name="gen_experimental_fixed">Experimental: fixed-batch pipeline (GPU/NPU)</string>
+    <string name="gen_experimental_hint">Uses the ~4.2 GB fixed-batch model set when downloaded; can run faster on GPU/NPU and falls back automatically if it fails.</string>
     <string name="gen_fp16">Allow FP16 GPU precision (faster)</string>
     <string name="gen_reset_button">Reset to defaults</string>
 

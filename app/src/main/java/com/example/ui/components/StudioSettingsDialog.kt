@@ -788,6 +788,27 @@ private fun GenerationSettingsPanel(
                         modifier = Modifier.testTag("settings_gen_fp16_toggle")
                     )
                 }
+                Text(
+                    text = stringResource(R.string.gen_experimental_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.gen_experimental_fixed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = config.experimentalFixedBatch,
+                        onCheckedChange = { onConfigChange(config.copy(experimentalFixedBatch = it)) },
+                        modifier = Modifier.testTag("settings_gen_experimental_toggle")
+                    )
+                }
                 OutlinedButton(
                     onClick = { onPresetChange(GenerationPreset.BALANCED) },
                     modifier = Modifier

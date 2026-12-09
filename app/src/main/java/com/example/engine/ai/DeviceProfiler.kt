@@ -98,6 +98,20 @@ object DeviceProfiler {
                 sizeMb = 1037L,
                 minRamGb = 6.0,
                 summary = "Full neural text-to-image running locally in the app. About 1 GB download; generation is slow on low-end phones."
+            ),
+            com.example.model.ImageModelSpec(
+                id = "sd15-tflite-fixed-experimental",
+                displayName = "Stable Diffusion 1.5 Fixed-Batch (Experimental)",
+                repoId = "freedomtw/stable_diffusion_tflite",
+                files = listOf(
+                    "sd_text_encoder_fixed_batch.tflite",
+                    "sd_diffusion_model_first_fixed_batch.tflite",
+                    "sd_diffusion_model_second_fixed_batch.tflite",
+                    "sd_decoder_fixed_batch.tflite"
+                ),
+                sizeMb = 4244L,
+                minRamGb = 8.0,
+                summary = "Experimental static-shape set (~4.2 GB) that can compile on GPU/NPU where dynamic models cannot. Enable the experimental flag in Settings after downloading."
             )
         )
         return catalog.sortedBy { spec ->
