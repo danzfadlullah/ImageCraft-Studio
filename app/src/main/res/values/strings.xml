@@ -236,6 +236,33 @@
     <string name="telemetry_live_title">On-device SD · live</string>
     <string name="telemetry_live_format">Step %1$d/%2$d · %3$s steps/s</string>
     <string name="telemetry_live_resources_format">CPU %1$s%% · peak RAM %2$s MB</string>
+    <string name="hud_preset_label">HUD preset</string>
+    <string name="hud_preset_full">Full</string>
+    <string name="hud_preset_compact">Compact</string>
+    <string name="hud_preset_minimal">Minimal</string>
+    <string name="hud_preset_off">Off</string>
+    <string name="hud_visibility_label">Show HUD</string>
+    <string name="hud_visibility_always">Always</string>
+    <string name="hud_visibility_generation">While generating</string>
+    <string name="hud_visibility_off">Off</string>
+    <string name="hud_show_progress">Progress bar</string>
+    <string name="hud_show_steps">Step counter</string>
+    <string name="hud_show_speed">Speed (steps/s)</string>
+    <string name="hud_show_cpu">CPU usage</string>
+    <string name="hud_show_ram">RAM usage</string>
+    <string name="hud_show_gpu_thermal">GPU &amp; thermal</string>
+    <string name="hud_show_elapsed">Elapsed time</string>
+    <string name="hud_position_label">HUD position</string>
+    <string name="hud_pos_tl">Top-left</string>
+    <string name="hud_pos_tr">Top-right</string>
+    <string name="hud_pos_bl">Bottom-left</string>
+    <string name="hud_pos_br">Bottom-right</string>
+    <string name="telemetry_live_steps_format">Step %1$d/%2$d</string>
+    <string name="telemetry_live_speed_format">%1$s steps/s</string>
+    <string name="telemetry_live_cpu_format">CPU %1$s%%</string>
+    <string name="telemetry_live_ram_format">RAM %1$s MB</string>
+    <string name="telemetry_live_elapsed_format">%1$s s</string>
+    <string name="telemetry_live_gpu_format">GPU %1$s · thermal %2$d</string>
 
     <string name="status_upscaling">Upscaling %1$dx on device…</string>
 

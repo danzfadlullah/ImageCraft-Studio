@@ -119,6 +119,10 @@ fun StudioHubScreen(
     onReplayWizard: () -> Unit,
     updateCheckMessage: String?,
     onCheckForUpdates: () -> Unit,
+    onHudPresetChange: (com.example.engine.ai.HudPreset) -> Unit,
+    onHudMetricToggle: (String, Boolean) -> Unit,
+    onHudPositionChange: (com.example.engine.ai.HudPosition) -> Unit,
+    onHudVisibilityChange: (com.example.engine.ai.HudVisibility) -> Unit,
     onClearUpdateMessage: () -> Unit
 ) {
     var showPromptDialog by remember { mutableStateOf(false) }
@@ -545,6 +549,10 @@ fun StudioHubScreen(
             updateCheckMessage = updateCheckMessage,
             onCheckForUpdates = onCheckForUpdates,
             onClearUpdateMessage = onClearUpdateMessage,
+            onHudPresetChange = onHudPresetChange,
+            onHudMetricToggle = onHudMetricToggle,
+            onHudPositionChange = onHudPositionChange,
+            onHudVisibilityChange = onHudVisibilityChange,
             onDismiss = { showSettingsDialog = false }
         )
     }

@@ -90,12 +90,65 @@ class StudioHubViewModel(
     private val _updateCheckMessage = MutableStateFlow<String?>(null)
     val updateCheckMessage: StateFlow<String?> = _updateCheckMessage.asStateFlow()
 
+    val hudConfig: StateFlow<com.example.engine.ai.TelemetryHudConfig> =
+        preferencesStore.hudConfig.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            com.example.engine.ai.TelemetryHudConfig()
+        )
+
     fun clearUpdateCheckMessage() {
         _updateCheckMessage.value = null
     }
 
+    fun setHudPreset(preset: com.example.engine.ai.HudPreset) {
+        viewModelScope.launch {
+            preferencesStore.saveHudConfig(
+                com.example.engine.ai.TelemetryHudConfig.forPreset(
+                    preset,
+                    hudConfig.value.position,
+                    hudConfig.value.visibility
+                )
+            )
+        }
+    }
+
+    fun setHudVisibility(visibility: com.example.engine.ai.HudVisibility) {
+        viewModelScope.launch {
+            preferencesStore.saveHudConfig(hudConfig.value.copy(visibility = visibility))
+        }
+    }
+
+    fun setHudMetric(metric: String, enabled: Boolean) {
+        viewModelScope.launch {
+            val current = hudConfig.value
+            val updated = when (metric) {
+                "progress" -> current.copy(showProgress = enabled)
+                "steps" -> current.copy(showSteps = enabled)
+                "speed" -> current.copy(showSpeed = enabled)
+                "cpu" -> current.copy(showCpu = enabled)
+                "ram" -> current.copy(showRam = enabled)
+                "gpuThermal" -> current.copy(showGpuThermal = enabled)
+                "elapsed" -> current.copy(showElapsed = enabled)
+                else -> current
+            }
+            preferencesStore.saveHudConfig(updated.copy(preset = com.example.engine.ai.HudPreset.CUSTOM))
+        }
+    }
+
+    fun setHudPosition(position: com.example.engine.ai.HudPosition) {
+        viewModelScope.launch {
+            preferencesStore.saveHudConfig(hudConfig.value.copy(position = position))
+        }
+    }
+
     init {
         checkForUpdates()
+        viewModelScope.launch {
+            preferencesStore.hudConfig.collect { config ->
+                com.example.engine.ai.TelemetryMonitor.setHudConfig(config)
+            }
+        }
         viewModelScope.launch {
             embeddedDiffusionServer.baseUrl?.let { url ->
                 runCatching { modelHubRepository.ensureEmbeddedDiffusionServer(url) }

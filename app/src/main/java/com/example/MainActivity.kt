@@ -159,7 +159,11 @@ class MainActivity : AppCompatActivity() {
                                     onReplayWizard = { rootHubVm.replayOnboarding() },
                                     updateCheckMessage = updateCheckMessage,
                                     onCheckForUpdates = { rootHubVm.checkForUpdates(force = true) },
-                                    onClearUpdateMessage = { rootHubVm.clearUpdateCheckMessage() }
+                                    onClearUpdateMessage = { rootHubVm.clearUpdateCheckMessage() },
+                                    onHudPresetChange = { rootHubVm.setHudPreset(it) },
+                                    onHudMetricToggle = { metric, enabled -> rootHubVm.setHudMetric(metric, enabled) },
+                                    onHudPositionChange = { rootHubVm.setHudPosition(it) },
+                                    onHudVisibilityChange = { rootHubVm.setHudVisibility(it) }
                                 )
                             }
 

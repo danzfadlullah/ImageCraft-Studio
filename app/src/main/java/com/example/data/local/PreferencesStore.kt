@@ -6,6 +6,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.engine.ai.HudPosition
+import com.example.engine.ai.HudPreset
+import com.example.engine.ai.HudVisibility
+import com.example.engine.ai.TelemetryHudConfig
 import com.example.model.AiExecutionMode
 import com.example.model.CloudGeminiPath
 import com.example.model.StudioThemeStyle
@@ -24,6 +28,16 @@ class PreferencesStore(private val context: Context) {
         val BRIGHTNESS_MODE = stringPreferencesKey("brightness_mode")
         val AI_EXECUTION_MODE = stringPreferencesKey("ai_execution_mode")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val HUD_PRESET = stringPreferencesKey("telemetry_hud_preset")
+        val HUD_POSITION = stringPreferencesKey("telemetry_hud_position")
+        val HUD_VISIBILITY = stringPreferencesKey("telemetry_hud_visibility")
+        val HUD_SHOW_PROGRESS = booleanPreferencesKey("telemetry_hud_show_progress")
+        val HUD_SHOW_STEPS = booleanPreferencesKey("telemetry_hud_show_steps")
+        val HUD_SHOW_SPEED = booleanPreferencesKey("telemetry_hud_show_speed")
+        val HUD_SHOW_CPU = booleanPreferencesKey("telemetry_hud_show_cpu")
+        val HUD_SHOW_RAM = booleanPreferencesKey("telemetry_hud_show_ram")
+        val HUD_SHOW_GPU_THERMAL = booleanPreferencesKey("telemetry_hud_show_gpu_thermal")
+        val HUD_SHOW_ELAPSED = booleanPreferencesKey("telemetry_hud_show_elapsed")
     }
 
     private fun personalGeminiKeyFor(uid: String) = stringPreferencesKey("gemini_api_key_$uid")
@@ -55,6 +69,45 @@ class PreferencesStore(private val context: Context) {
 
     val lastUpdateCheckMs: Flow<Long> = context.studioDataStore.data.map { prefs ->
         prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L
+    }
+
+    val hudConfig: Flow<TelemetryHudConfig> = context.studioDataStore.data.map { prefs ->
+        val preset = runCatching {
+            HudPreset.valueOf(prefs[Keys.HUD_PRESET].orEmpty())
+        }.getOrDefault(HudPreset.FULL)
+        val position = runCatching {
+            HudPosition.valueOf(prefs[Keys.HUD_POSITION].orEmpty())
+        }.getOrDefault(HudPosition.BOTTOM_END)
+        val visibility = runCatching {
+            HudVisibility.valueOf(prefs[Keys.HUD_VISIBILITY].orEmpty())
+        }.getOrDefault(HudVisibility.GENERATION_ONLY)
+        TelemetryHudConfig(
+            preset = preset,
+            position = position,
+            visibility = visibility,
+            showProgress = prefs[Keys.HUD_SHOW_PROGRESS] ?: true,
+            showSteps = prefs[Keys.HUD_SHOW_STEPS] ?: true,
+            showSpeed = prefs[Keys.HUD_SHOW_SPEED] ?: true,
+            showCpu = prefs[Keys.HUD_SHOW_CPU] ?: true,
+            showRam = prefs[Keys.HUD_SHOW_RAM] ?: true,
+            showGpuThermal = prefs[Keys.HUD_SHOW_GPU_THERMAL] ?: true,
+            showElapsed = prefs[Keys.HUD_SHOW_ELAPSED] ?: true
+        )
+    }
+
+    suspend fun saveHudConfig(config: TelemetryHudConfig) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.HUD_PRESET] = config.preset.name
+            prefs[Keys.HUD_POSITION] = config.position.name
+            prefs[Keys.HUD_VISIBILITY] = config.visibility.name
+            prefs[Keys.HUD_SHOW_PROGRESS] = config.showProgress
+            prefs[Keys.HUD_SHOW_STEPS] = config.showSteps
+            prefs[Keys.HUD_SHOW_SPEED] = config.showSpeed
+            prefs[Keys.HUD_SHOW_CPU] = config.showCpu
+            prefs[Keys.HUD_SHOW_RAM] = config.showRam
+            prefs[Keys.HUD_SHOW_GPU_THERMAL] = config.showGpuThermal
+            prefs[Keys.HUD_SHOW_ELAPSED] = config.showElapsed
+        }
     }
 
     suspend fun saveLastUpdateCheckMs(valueMs: Long) {

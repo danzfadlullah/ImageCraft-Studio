@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -81,6 +82,7 @@ import com.example.ui.components.InteractiveCanvas
 import com.example.ui.components.LayersPanel
 import com.example.ui.components.MaskBrushPanel
 import com.example.ui.components.TelemetryLiveCard
+import com.example.engine.ai.TelemetryMonitor
 import com.example.ui.theme.LocalStudioUiConfig
 import com.example.ui.viewmodel.EditorUiState
 import com.example.ui.viewmodel.EditorViewModel
@@ -110,6 +112,7 @@ fun EditorWorkspaceScreen(
 
     val aiExecutionMode by viewModel.aiExecutionMode.collectAsStateWithLifecycle()
     val googleSession by viewModel.googleSession.collectAsStateWithLifecycle()
+    val hudConfig by TelemetryMonitor.hudConfig.collectAsState()
 
     val promptRunningLabel = stringResource(R.string.status_ai_prompt_running)
     val offlineGuidanceFormat = stringResource(R.string.ai_offline_object_guidance_format)
@@ -417,30 +420,38 @@ fun EditorWorkspaceScreen(
                         shape = MaterialTheme.shapes.large,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Column {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                CircularProgressIndicator(
-                                    color = uiConfig.accentGold,
-                                    modifier = Modifier.size(26.dp),
-                                    strokeWidth = 3.dp
-                                )
-                                Text(
-                                    text = uiState.processingLabel ?: stringResource(R.string.status_exporting),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            TelemetryLiveCard(
-                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = uiConfig.accentGold,
+                                modifier = Modifier.size(26.dp),
+                                strokeWidth = 3.dp
+                            )
+                            Text(
+                                text = uiState.processingLabel ?: stringResource(R.string.status_exporting),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
             }
+            TelemetryLiveCard(
+                modifier = Modifier
+                    .align(
+                        when (hudConfig.position) {
+                            com.example.engine.ai.HudPosition.TOP_START -> Alignment.TopStart
+                            com.example.engine.ai.HudPosition.TOP_END -> Alignment.TopEnd
+                            com.example.engine.ai.HudPosition.BOTTOM_START -> Alignment.BottomStart
+                            com.example.engine.ai.HudPosition.BOTTOM_END -> Alignment.BottomEnd
+                        }
+                    )
+                    .padding(16.dp)
+                    .widthIn(max = 320.dp)
+            )
         }
     }
 

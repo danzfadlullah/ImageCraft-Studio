@@ -236,6 +236,33 @@
     <string name="telemetry_live_title">SD on-device · langsung</string>
     <string name="telemetry_live_format">Step %1$d/%2$d · %3$s step/dtk</string>
     <string name="telemetry_live_resources_format">CPU %1$s%% · puncak RAM %2$s MB</string>
+    <string name="hud_preset_label">Preset HUD</string>
+    <string name="hud_preset_full">Penuh</string>
+    <string name="hud_preset_compact">Ringkas</string>
+    <string name="hud_preset_minimal">Minimal</string>
+    <string name="hud_preset_off">Mati</string>
+    <string name="hud_visibility_label">Tampilkan HUD</string>
+    <string name="hud_visibility_always">Selalu</string>
+    <string name="hud_visibility_generation">Saat generate</string>
+    <string name="hud_visibility_off">Mati</string>
+    <string name="hud_show_progress">Batang progres</string>
+    <string name="hud_show_steps">Penghitung step</string>
+    <string name="hud_show_speed">Kecepatan (step/dtk)</string>
+    <string name="hud_show_cpu">Penggunaan CPU</string>
+    <string name="hud_show_ram">Penggunaan RAM</string>
+    <string name="hud_show_gpu_thermal">GPU &amp; termal</string>
+    <string name="hud_show_elapsed">Waktu berjalan</string>
+    <string name="hud_position_label">Posisi HUD</string>
+    <string name="hud_pos_tl">Kiri atas</string>
+    <string name="hud_pos_tr">Kanan atas</string>
+    <string name="hud_pos_bl">Kiri bawah</string>
+    <string name="hud_pos_br">Kanan bawah</string>
+    <string name="telemetry_live_steps_format">Step %1$d/%2$d</string>
+    <string name="telemetry_live_speed_format">%1$s step/dtk</string>
+    <string name="telemetry_live_cpu_format">CPU %1$s%%</string>
+    <string name="telemetry_live_ram_format">RAM %1$s MB</string>
+    <string name="telemetry_live_elapsed_format">%1$s dtk</string>
+    <string name="telemetry_live_gpu_format">GPU %1$s · termal %2$d</string>
 
     <string name="status_upscaling">Memperbesar resolusi %1$dx secara lokal…</string>
 

@@ -1,12 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -19,20 +17,70 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.HudPreset
+import com.example.engine.ai.HudVisibility
 import com.example.engine.ai.TelemetryMonitor
 import java.util.Locale
 
 /**
- * Live telemetry while on-device diffusion runs: step progress,
- * steps/sec, process CPU and peak RSS. Rendered only during generation.
+ * Customizable telemetry HUD.
+ * Visibility modes: ALWAYS (whole edit session), GENERATION_ONLY (only
+ * while on-device diffusion runs), OFF. Content follows the persisted
+ * preset/toggles from Settings.
  */
 @Composable
 fun TelemetryLiveCard(modifier: Modifier = Modifier) {
     val live by TelemetryMonitor.liveGeneration.collectAsState()
     val snapshot by TelemetryMonitor.snapshot.collectAsState()
-    if (!live.active) return
+    val config by TelemetryMonitor.hudConfig.collectAsState()
+    if (config.preset == HudPreset.OFF || config.visibility == HudVisibility.OFF) return
+    if (config.visibility == HudVisibility.GENERATION_ONLY && !live.active) return
 
     val progress = if (live.totalSteps > 0) live.step.toFloat() / live.totalSteps else 0f
+    val topParts = mutableListOf<String>()
+    if (live.active && config.showSteps) {
+        topParts.add(stringResource(R.string.telemetry_live_steps_format, live.step, live.totalSteps))
+    }
+    if (live.active && config.showSpeed) {
+        topParts.add(
+            stringResource(
+                R.string.telemetry_live_speed_format,
+                String.format(Locale.US, "%.1f", live.stepsPerSecond)
+            )
+        )
+    }
+    val resourceParts = mutableListOf<String>()
+    if (config.showCpu) {
+        resourceParts.add(
+            stringResource(
+                R.string.telemetry_live_cpu_format,
+                String.format(Locale.US, "%.0f", snapshot.cpuPercent)
+            )
+        )
+    }
+    if (config.showRam) {
+        val ramMb = if (live.active) live.peakRssMb else snapshot.rssMb
+        resourceParts.add(
+            stringResource(
+                R.string.telemetry_live_ram_format,
+                String.format(Locale.US, "%.0f", ramMb)
+            )
+        )
+    }
+    if (live.active && config.showElapsed) {
+        resourceParts.add(
+            stringResource(
+                R.string.telemetry_live_elapsed_format,
+                String.format(Locale.US, "%.1f", live.elapsedMs / 1000f)
+            )
+        )
+    }
+    if (config.showGpuThermal) {
+        resourceParts.add(
+            stringResource(R.string.telemetry_live_gpu_format, snapshot.gpuInfo, snapshot.thermalStatus)
+        )
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -43,27 +91,22 @@ fun TelemetryLiveCard(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) })
-            Spacer(modifier = Modifier.height(6.dp))
-            Row {
+            if (live.active && config.showProgress) {
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) })
+            }
+            if (topParts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(
-                        R.string.telemetry_live_format,
-                        live.step,
-                        live.totalSteps,
-                        String.format(Locale.US, "%.1f", live.stepsPerSecond)
-                    ),
+                    text = topParts.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+            }
+            if (resourceParts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = stringResource(
-                        R.string.telemetry_live_resources_format,
-                        String.format(Locale.US, "%.0f", snapshot.cpuPercent),
-                        String.format(Locale.US, "%.0f", live.peakRssMb)
-                    ),
+                    text = resourceParts.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.engine.ai.AppLogger
+import com.example.engine.ai.HudPosition
+import com.example.engine.ai.HudPreset
+import com.example.engine.ai.HudVisibility
 import com.example.engine.ai.TelemetryMonitor
 import com.example.engine.update.UPDATE_CHECK_FAILED
 import com.example.engine.update.UPDATE_UP_TO_DATE
@@ -73,6 +77,10 @@ fun StudioSettingsDialog(
     onSavePersonalKey: (String) -> Unit,
     onSelectCloudPath: (CloudGeminiPath) -> Unit,
     onReplayWizard: () -> Unit,
+    onHudPresetChange: (HudPreset) -> Unit,
+    onHudMetricToggle: (String, Boolean) -> Unit,
+    onHudPositionChange: (HudPosition) -> Unit,
+    onHudVisibilityChange: (HudVisibility) -> Unit,
     updateCheckMessage: String?,
     onCheckForUpdates: () -> Unit,
     onClearUpdateMessage: () -> Unit,
@@ -349,7 +357,12 @@ fun StudioSettingsDialog(
 
                 // Live device telemetry + last generation stats
                 item {
-                    TelemetrySummaryPanel()
+                    TelemetrySummaryPanel(
+                        onPresetChange = onHudPresetChange,
+                        onMetricToggle = onHudMetricToggle,
+                        onPositionChange = onHudPositionChange,
+                        onVisibilityChange = onHudVisibilityChange
+                    )
                 }
 
                 item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
@@ -442,9 +455,15 @@ private fun AppLogPanel() {
 }
 
 @Composable
-private fun TelemetrySummaryPanel() {
+private fun TelemetrySummaryPanel(
+    onPresetChange: (HudPreset) -> Unit,
+    onMetricToggle: (String, Boolean) -> Unit,
+    onPositionChange: (HudPosition) -> Unit,
+    onVisibilityChange: (HudVisibility) -> Unit
+) {
     val snapshot by TelemetryMonitor.snapshot.collectAsState()
     val lastGeneration by TelemetryMonitor.lastGeneration.collectAsState()
+    val hudConfig by TelemetryMonitor.hudConfig.collectAsState()
     Column {
         Text(
             text = stringResource(R.string.section_telemetry),
@@ -509,7 +528,109 @@ private fun TelemetrySummaryPanel() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.hud_preset_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        HudPreset.FULL to R.string.hud_preset_full,
+                        HudPreset.COMPACT to R.string.hud_preset_compact,
+                        HudPreset.MINIMAL to R.string.hud_preset_minimal,
+                        HudPreset.OFF to R.string.hud_preset_off
+                    ).forEach { (preset, labelRes) ->
+                        FilterChip(
+                            selected = hudConfig.preset == preset,
+                            onClick = { onPresetChange(preset) },
+                            label = { Text(stringResource(labelRes), maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.hud_visibility_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        HudVisibility.ALWAYS to R.string.hud_visibility_always,
+                        HudVisibility.GENERATION_ONLY to R.string.hud_visibility_generation,
+                        HudVisibility.OFF to R.string.hud_visibility_off
+                    ).forEach { (visibility, labelRes) ->
+                        FilterChip(
+                            selected = hudConfig.visibility == visibility,
+                            onClick = { onVisibilityChange(visibility) },
+                            label = { Text(stringResource(labelRes), maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                HudMetricRow("progress", stringResource(R.string.hud_show_progress), hudConfig.showProgress, onMetricToggle)
+                HudMetricRow("steps", stringResource(R.string.hud_show_steps), hudConfig.showSteps, onMetricToggle)
+                HudMetricRow("speed", stringResource(R.string.hud_show_speed), hudConfig.showSpeed, onMetricToggle)
+                HudMetricRow("cpu", stringResource(R.string.hud_show_cpu), hudConfig.showCpu, onMetricToggle)
+                HudMetricRow("ram", stringResource(R.string.hud_show_ram), hudConfig.showRam, onMetricToggle)
+                HudMetricRow("gpuThermal", stringResource(R.string.hud_show_gpu_thermal), hudConfig.showGpuThermal, onMetricToggle)
+                HudMetricRow("elapsed", stringResource(R.string.hud_show_elapsed), hudConfig.showElapsed, onMetricToggle)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.hud_position_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        HudPosition.TOP_START to R.string.hud_pos_tl,
+                        HudPosition.TOP_END to R.string.hud_pos_tr,
+                        HudPosition.BOTTOM_START to R.string.hud_pos_bl,
+                        HudPosition.BOTTOM_END to R.string.hud_pos_br
+                    ).chunked(2).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach { (position, labelRes) ->
+                                FilterChip(
+                                    selected = hudConfig.position == position,
+                                    onClick = { onPositionChange(position) },
+                                    label = { Text(stringResource(labelRes), maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun HudMetricRow(
+    metric: String,
+    label: String,
+    checked: Boolean,
+    onToggle: (String, Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle(metric, it) },
+            modifier = Modifier.testTag("hud_toggle_$metric")
+        )
     }
 }

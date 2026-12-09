@@ -42,6 +42,52 @@ data class LiveGeneration(
     val peakRssMb: Double = 0.0
 )
 
+enum class HudPreset { FULL, COMPACT, MINIMAL, OFF, CUSTOM }
+
+enum class HudPosition { TOP_START, TOP_END, BOTTOM_START, BOTTOM_END }
+
+enum class HudVisibility { ALWAYS, GENERATION_ONLY, OFF }
+
+/** Which telemetry the live HUD shows; persisted via PreferencesStore. */
+data class TelemetryHudConfig(
+    val preset: HudPreset = HudPreset.FULL,
+    val position: HudPosition = HudPosition.BOTTOM_END,
+    val visibility: HudVisibility = HudVisibility.GENERATION_ONLY,
+    val showProgress: Boolean = true,
+    val showSteps: Boolean = true,
+    val showSpeed: Boolean = true,
+    val showCpu: Boolean = true,
+    val showRam: Boolean = true,
+    val showGpuThermal: Boolean = true,
+    val showElapsed: Boolean = true
+) {
+    companion object {
+        fun forPreset(
+            preset: HudPreset,
+            position: HudPosition = HudPosition.BOTTOM_END,
+            visibility: HudVisibility = HudVisibility.GENERATION_ONLY
+        ): TelemetryHudConfig =
+            when (preset) {
+                HudPreset.FULL -> TelemetryHudConfig(preset = HudPreset.FULL, position = position, visibility = visibility)
+                HudPreset.COMPACT -> TelemetryHudConfig(
+                    preset = HudPreset.COMPACT, position = position, visibility = visibility,
+                    showCpu = false, showRam = false, showGpuThermal = false, showElapsed = false
+                )
+                HudPreset.MINIMAL -> TelemetryHudConfig(
+                    preset = HudPreset.MINIMAL, position = position, visibility = visibility,
+                    showProgress = false, showCpu = false, showRam = false,
+                    showGpuThermal = false, showElapsed = false
+                )
+                HudPreset.OFF -> TelemetryHudConfig(
+                    preset = HudPreset.OFF, position = position, visibility = visibility,
+                    showProgress = false, showSteps = false, showSpeed = false, showCpu = false,
+                    showRam = false, showGpuThermal = false, showElapsed = false
+                )
+                HudPreset.CUSTOM -> TelemetryHudConfig(preset = HudPreset.CUSTOM, position = position, visibility = visibility)
+            }
+    }
+}
+
 /**
  * Live device/process telemetry so it is visible whether on-device
  * diffusion is really running: CPU %, process RSS, free RAM, thermal
@@ -60,6 +106,13 @@ object TelemetryMonitor {
 
     private val _liveGeneration = MutableStateFlow(LiveGeneration())
     val liveGeneration: StateFlow<LiveGeneration> = _liveGeneration.asStateFlow()
+
+    private val _hudConfig = MutableStateFlow(TelemetryHudConfig())
+    val hudConfig: StateFlow<TelemetryHudConfig> = _hudConfig.asStateFlow()
+
+    fun setHudConfig(config: TelemetryHudConfig) {
+        _hudConfig.value = config
+    }
 
     @Volatile
     private var runningPrompt: String? = null
@@ -92,7 +145,7 @@ object TelemetryMonitor {
             append("OpenGL ES $glVersion")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 val hasVulkan = appContext.packageManager
-                    .hasSystemFeature(PackageManager.FEATURE_VULKAN_VERSION)
+                    .hasSystemFeature("android.hardware.vulkan.version")
                 append(if (hasVulkan) " · Vulkan" else " · no Vulkan")
             }
         }
