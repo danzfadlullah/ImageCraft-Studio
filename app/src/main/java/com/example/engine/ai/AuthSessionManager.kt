@@ -12,6 +12,9 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.data.local.PreferencesStore
 import com.example.model.CloudGeminiPath
 import com.example.model.GoogleAccountSession
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -21,6 +24,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // UI maps this sentinel to a localized string; never show it raw.
 const val FIREBASE_NOT_CONFIGURED = "FIREBASE_NOT_CONFIGURED"
@@ -58,6 +63,8 @@ class AuthReauthFailedException : IllegalStateException(AUTH_REAUTH_FAILED)
 const val AUTH_NO_CREDENTIALS = "AUTH_NO_CREDENTIALS"
 
 class AuthNoCredentialsException : IllegalStateException(AUTH_NO_CREDENTIALS)
+
+const val LEGACY_SIGN_IN_REQUEST_CODE = 9001
 
 private fun Throwable.isNoCredentialsFailure(): Boolean {
     var t: Throwable? = this
@@ -212,6 +219,59 @@ class AuthSessionManager(
         return credentialManager.getCredential(activity, pickerRequest).credential
     }
 
+    private var pendingLegacySignIn: CompletableDeferred<GoogleSignInAccount?>? = null
+
+    fun completeLegacySignIn(account: GoogleSignInAccount?) {
+        pendingLegacySignIn?.complete(account)
+        pendingLegacySignIn = null
+    }
+
+    private suspend fun exchangeGoogleIdToken(
+        auth: FirebaseAuth,
+        idToken: String
+    ): Result<GoogleAccountSession> {
+        val authResult = auth
+            .signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+            .await()
+        val user = authResult.user
+            ?: return Result.failure(IllegalStateException("Google authentication succeeded without a user."))
+        return Result.success(
+            GoogleAccountSession(
+                isSignedIn = true,
+                uid = user.uid,
+                displayName = user.displayName.orEmpty(),
+                email = user.email.orEmpty(),
+                photoUrl = user.photoUrl?.toString()
+            )
+        )
+    }
+
+    /**
+     * Legacy Google Sign-In (Play Services) fallback for devices where the
+     * Credential Manager provider returns no credentials / reauth failures.
+     * Returns null when unavailable or cancelled so callers can surface the
+     * original mapped failure.
+     */
+    private suspend fun signInViaLegacy(
+        activity: Activity,
+        auth: FirebaseAuth,
+        clientId: String
+    ): Result<GoogleAccountSession>? {
+        return runCatching {
+            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(clientId)
+                .requestEmail()
+                .build()
+            val client = GoogleSignIn.getClient(activity, options)
+            val deferred = CompletableDeferred<GoogleSignInAccount?>()
+            pendingLegacySignIn = deferred
+            activity.startActivityForResult(client.signInIntent, LEGACY_SIGN_IN_REQUEST_CODE)
+            val account = withTimeoutOrNull(120_000) { deferred.await() } ?: return null
+            val idToken = account.idToken ?: return null
+            exchangeGoogleIdToken(auth, idToken).getOrThrow()
+        }.getOrNull()
+    }
+
     suspend fun signInInteractive(activity: Activity): Result<GoogleAccountSession> {
         val auth = firebaseAuthOrNull
             ?: return Result.failure(FirebaseNotConfiguredException())
@@ -222,20 +282,7 @@ class AuthSessionManager(
             val cred = fetchGoogleCredential(activity, clientId)
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                val authResult = auth
-                    .signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                    .await()
-                val user = authResult.user
-                    ?: return Result.failure(IllegalStateException("Google authentication succeeded without a user."))
-                Result.success(
-                    GoogleAccountSession(
-                        isSignedIn = true,
-                        uid = user.uid,
-                        displayName = user.displayName.orEmpty(),
-                        email = user.email.orEmpty(),
-                        photoUrl = user.photoUrl?.toString()
-                    )
-                )
+                exchangeGoogleIdToken(auth, token)
             } else {
                 Result.failure(IllegalStateException("Unexpected credential type"))
             }
@@ -245,6 +292,10 @@ class AuthSessionManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (e.isAccountReauthFailure() || e.isNoCredentialsFailure()) {
+                val legacy = signInViaLegacy(activity, auth, clientId)
+                if (legacy != null) return legacy
+            }
             if (e.isAccountReauthFailure()) {
                 Log.w("Auth", "Google Sign-In reauth failed (check SHA-1 registration): ${e.message}")
                 Result.failure(AuthReauthFailedException())

@@ -40,16 +40,31 @@ private const val ROUTE_EDITOR = "editor/{projectId}"
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var appContainer: AppContainer
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == com.example.engine.ai.LEGACY_SIGN_IN_REQUEST_CODE) {
+            val account = runCatching {
+                com.google.android.gms.auth.api.signin.GoogleSignIn
+                    .getSignedInAccountFromIntent(data).result
+            }.getOrNull()
+            if (::appContainer.isInitialized) {
+                appContainer.authSessionManager.completeLegacySignIn(account)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
         enableEdgeToEdge()
 
-        val container = AppContainer(applicationContext)
-        container.authSessionManager.attemptSilentSignIn()
+        appContainer = AppContainer(applicationContext)
+        appContainer.authSessionManager.attemptSilentSignIn()
 
         setContent {
-            val factory = remember { container.viewModelFactory }
+            val factory = remember { appContainer.viewModelFactory }
             val rootHubVm: StudioHubViewModel = viewModel(factory = factory)
 
             val themeStyle by rootHubVm.themeStyle.collectAsStateWithLifecycle()
