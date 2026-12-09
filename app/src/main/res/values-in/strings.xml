@@ -217,6 +217,9 @@
     <string name="action_import_local_file_upscale">Impor Model / ESRGAN (.litertlm, .gguf, .tflite, .onnx)</string>
     <string name="action_connect_endpoint_diffusion">Hubungkan Server Lokal (Ollama / SD WebUI / ComfyUI)</string>
     <string name="action_connect_sd_server">Hubungkan Server Stable Diffusion (WebUI / ComfyUI)</string>
+    <string name="section_developer_logs">Log Pengembang</string>
+    <string name="logs_clear">Bersihkan</string>
+    <string name="logs_empty">Belum ada log. Aktivitas server embedded dan AI akan muncul di sini.</string>
 
     <string name="ai_upscale_short">AI Upscale 2x/4x</string>
     <string name="ai_upscale_title">AI Super-Resolution Upscaler</string>

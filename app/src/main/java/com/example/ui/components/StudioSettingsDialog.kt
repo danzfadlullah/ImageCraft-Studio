@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
@@ -30,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.AppLogger
 import com.example.model.CloudGeminiPath
 import com.example.model.GoogleAccountSession
 import com.example.model.StudioThemeStyle
@@ -291,6 +295,13 @@ fun StudioSettingsDialog(
                     }
                 }
 
+                item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
+                // Developer logs (embedded SD server, auth, updates)
+                item {
+                    AppLogPanel()
+                }
+
                 item {
                     OutlinedButton(
                         onClick = {
@@ -315,4 +326,60 @@ fun StudioSettingsDialog(
             }
         }
     )
+}
+
+@Composable
+private fun AppLogPanel() {
+    val lines by AppLogger.lines.collectAsState()
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.section_developer_logs),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            TextButton(onClick = { AppLogger.clear() }) {
+                Text(stringResource(R.string.logs_clear))
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .padding(10.dp)
+                    .testTag("settings_log_panel")
+            ) {
+                if (lines.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.logs_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        itemsIndexed(lines.asReversed(), key = { index, _ -> index }) { _, line ->
+                            Text(
+                                text = "${AppLogger.formatTime(line.timeMillis)} ${line.level}/${line.tag}: ${line.message}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when (line.level) {
+                                    "E" -> MaterialTheme.colorScheme.error
+                                    "W" -> MaterialTheme.colorScheme.secondary
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

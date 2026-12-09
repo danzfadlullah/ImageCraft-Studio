@@ -389,6 +389,7 @@ class ModelHubRepository(
                 it.format == ModelFormat.A1111_SERVER.name && it.localPathOrEndpoint == baseUrl
             }
         ) {
+            AppLogger.i("ModelHub", "embedded SD server already registered at $baseUrl")
             return@withContext
         }
         installedModelDao.upsertModel(
@@ -405,6 +406,7 @@ class ModelHubRepository(
                 addedAtMillis = System.currentTimeMillis()
             )
         )
+        AppLogger.i("ModelHub", "registered embedded SD server at $baseUrl")
     }
 
     private fun inferFormatFromName(name: String): ModelFormat? {

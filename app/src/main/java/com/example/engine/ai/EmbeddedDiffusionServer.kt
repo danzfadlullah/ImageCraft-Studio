@@ -38,6 +38,10 @@ import kotlin.math.min
  */
 class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
 
+    private companion object {
+        const val TAG = "EmbeddedSD"
+    }
+
     @Volatile
     var baseUrl: String? = null
         private set
@@ -57,11 +61,13 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
                     isDaemon = true
                     start()
                 }
+                AppLogger.i(TAG, "listening on $baseUrl")
                 return
             } catch (_: IOException) {
                 // Port busy; try the next one.
             }
         }
+        AppLogger.e(TAG, "failed to bind any port in $preferredPort..${preferredPort + 4}")
     }
 
     private fun acceptLoop(socket: ServerSocket) {
@@ -102,10 +108,13 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
                     readTotal += read
                 }
                 val body = String(bodyBytes, 0, readTotal, Charsets.UTF_8)
+                AppLogger.i(TAG, "$method $path (${contentLength} bytes)")
 
                 val (status, payload) = route(method, path, body)
+                AppLogger.i(TAG, "-> $status for $method $path")
                 writeResponse(socket.getOutputStream(), status, payload)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "request failed: ${e.message}")
                 runCatching {
                     writeResponse(
                         socket.getOutputStream(),
@@ -136,6 +145,7 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
         val bitmap = runBlocking {
             LocalPromptImageEngine.generateFromPrompt(prompt = prompt, size = size)
         }
+        AppLogger.i(TAG, "txt2img done ${bitmap.width}x${bitmap.height} prompt=\"${prompt.take(60)}\"")
         return imagesJson(bitmap)
     }
 
@@ -145,6 +155,7 @@ class EmbeddedDiffusionServer(private val preferredPort: Int = 7860) {
         val first = if (initImages.length() > 0) initImages.optString(0) else ""
         require(first.isNotBlank()) { "img2img requires init_images[0]" }
         val source = decodeBase64Bitmap(first) ?: throw IllegalStateException("Could not decode init image")
+        AppLogger.i(TAG, "img2img ${source.width}x${source.height} prompt=\"${prompt.take(60)}\"")
         val graded = gradeImage(source, prompt)
         source.recycle()
         return imagesJson(graded)
