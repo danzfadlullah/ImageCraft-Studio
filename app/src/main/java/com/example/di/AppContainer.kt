@@ -37,6 +37,10 @@ class AppContainer(context: Context) {
     val embeddedDiffusionServer = EmbeddedDiffusionServer(
         modelsDir = java.io.File(appContext.filesDir, "models")
     ).also { it.start() }
+
+    init {
+        com.example.engine.ai.TelemetryMonitor.start(appContext)
+    }
     val appUpdateChecker = AppUpdateChecker(appContext)
 
     val viewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {

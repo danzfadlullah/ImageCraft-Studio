@@ -226,6 +226,16 @@
     <string name="section_developer_logs">Log Pengembang</string>
     <string name="logs_clear">Bersihkan</string>
     <string name="logs_empty">Belum ada log. Aktivitas server embedded dan AI akan muncul di sini.</string>
+    <string name="section_telemetry">Telemetri</string>
+    <string name="telemetry_cpu_format">CPU %1$s%% · %2$d core</string>
+    <string name="telemetry_ram_format">RAM proses %1$s MB · Bebas %2$s GB / %3$s GB</string>
+    <string name="telemetry_gpu_format">GPU %1$s</string>
+    <string name="telemetry_thermal_format">Status termal %1$d</string>
+    <string name="telemetry_no_gen">Belum ada generasi pada sesi ini.</string>
+    <string name="telemetry_last_gen_format">Generasi terakhir: %1$s step/dtk · %2$d step · %3$s dtk · puncak RAM %4$s MB</string>
+    <string name="telemetry_live_title">SD on-device · langsung</string>
+    <string name="telemetry_live_format">Step %1$d/%2$d · %3$s step/dtk</string>
+    <string name="telemetry_live_resources_format">CPU %1$s%% · puncak RAM %2$s MB</string>
 
     <string name="status_upscaling">Memperbesar resolusi %1$dx secara lokal…</string>
 

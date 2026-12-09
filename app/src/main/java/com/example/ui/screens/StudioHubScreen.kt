@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.ProjectEntity
-import com.example.engine.image.ProceduralArtStyle
 import com.example.model.CloudGeminiPath
 import com.example.model.DeviceCapabilityProfile
 import com.example.model.GoogleAccountSession
@@ -80,6 +79,7 @@ import com.example.model.InstalledAiModel
 import com.example.model.StudioThemeStyle
 import com.example.model.ThemeBrightnessMode
 import com.example.ui.components.StudioSettingsDialog
+import com.example.ui.components.TelemetryLiveCard
 import com.example.ui.theme.LocalStudioUiConfig
 import com.example.ui.viewmodel.HubCreationState
 import java.io.File
@@ -106,7 +106,7 @@ fun StudioHubScreen(
     onOpenUri: (android.net.Uri, String) -> Unit,
     onOpenSample: (Int, String) -> Unit,
     onCreateBlank: (String, Int, Int) -> Unit,
-    onCreateFromPrompt: (String, ProceduralArtStyle, String) -> Unit,
+    onCreateFromPrompt: (String, String) -> Unit,
     onDeleteProject: (String) -> Unit,
     onNavigateModelHub: () -> Unit,
     onChangeLanguage: (String) -> Unit,
@@ -311,6 +311,13 @@ fun StudioHubScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (creationState.errorMessage != null) {
+                        Text(
+                            text = creationState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
 
@@ -484,20 +491,25 @@ fun StudioHubScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp),
-                            strokeWidth = 3.dp
-                        )
-                        Text(
-                            text = stringResource(R.string.status_preparing_studio),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                    Column {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp),
+                                strokeWidth = 3.dp
+                            )
+                            Text(
+                                text = stringResource(R.string.status_preparing_studio),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        TelemetryLiveCard(
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
                         )
                     }
                 }
@@ -508,9 +520,9 @@ fun StudioHubScreen(
     if (showPromptDialog) {
         PromptGenerateDialog(
             onDismiss = { showPromptDialog = false },
-            onConfirm = { prompt, style ->
+            onConfirm = { prompt ->
                 showPromptDialog = false
-                onCreateFromPrompt(prompt, style, aiTitlePrefix)
+                onCreateFromPrompt(prompt, aiTitlePrefix)
             }
         )
     }
@@ -687,10 +699,9 @@ private fun ProjectRowCard(
 @Composable
 fun PromptGenerateDialog(
     onDismiss: () -> Unit,
-    onConfirm: (String, ProceduralArtStyle) -> Unit
+    onConfirm: (String) -> Unit
 ) {
     var prompt by remember { mutableStateOf("") }
-    var selectedStyle by remember { mutableStateOf(ProceduralArtStyle.AUTO_FROM_PROMPT) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -711,30 +722,11 @@ fun PromptGenerateDialog(
                     minLines = 2,
                     maxLines = 4
                 )
-                Text(
-                    text = stringResource(R.string.prompt_style_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ProceduralArtStyle.entries) { style ->
-                        FilterChip(
-                            selected = selectedStyle == style,
-                            onClick = { selectedStyle = style },
-                            label = {
-                                Text(
-                                    text = styleLabel(style),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        )
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(prompt.ifBlank { "Golden mountain sunset" }, selectedStyle) },
+                onClick = { onConfirm(prompt.ifBlank { "Golden mountain sunset" }) },
                 modifier = Modifier.testTag("confirm_prompt_generate"),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -750,15 +742,4 @@ fun PromptGenerateDialog(
             }
         }
     )
-}
-
-@Composable
-private fun styleLabel(style: ProceduralArtStyle): String = when (style) {
-    ProceduralArtStyle.AUTO_FROM_PROMPT -> stringResource(R.string.style_auto)
-    ProceduralArtStyle.MOUNTAIN_HORIZON -> stringResource(R.string.style_mountain)
-    ProceduralArtStyle.OCEAN_AURORA -> stringResource(R.string.style_aurora)
-    ProceduralArtStyle.CYBER_NEON -> stringResource(R.string.style_neon)
-    ProceduralArtStyle.BOKEH_STUDIO -> stringResource(R.string.style_bokeh)
-    ProceduralArtStyle.ABSTRACT_FLUID -> stringResource(R.string.style_abstract)
-    ProceduralArtStyle.COSMIC_NEBULA -> stringResource(R.string.style_cosmos)
 }

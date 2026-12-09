@@ -26,10 +26,8 @@ import com.example.engine.image.AutoTargetZone
 import com.example.engine.image.CurveLutEngine
 import com.example.engine.image.LayerCompositor
 import com.example.engine.image.LocalAiRetouchEngine
-import com.example.engine.image.LocalPromptImageEngine
 import com.example.engine.image.OfflineBgRemover
 import com.example.engine.image.OneTapEnhancer
-import com.example.engine.image.ProceduralArtStyle
 import com.example.model.AiExecutionMode
 import com.example.model.AspectRatioOption
 import com.example.model.BrushMode
@@ -791,37 +789,34 @@ class EditorViewModel(
                         }
                         is StudioAiAction.ReplaceBackground -> {
                             workingDoc = applyOfflineBgRemovalToDoc(workingDoc)
-                            val bgBitmap = if (diffusionServer != null) {
+                            val bgBitmap = diffusionServer?.let { server ->
                                 localDiffusionClient.generateTextToImage(
-                                    serverModel = diffusionServer,
+                                    serverModel = server,
                                     prompt = action.prompt,
                                     width = workingDoc.canvasWidth.coerceIn(512, 1024),
                                     height = workingDoc.canvasHeight.coerceIn(512, 1024)
-                                ).getOrElse {
-                                    LocalPromptImageEngine.generateFromPrompt(action.prompt, size = 1024)
-                                }
-                            } else {
-                                LocalPromptImageEngine.generateFromPrompt(
-                                    prompt = action.prompt,
-                                    size = 1024
-                                )
+                                ).getOrNull()
                             }
-                            val bgLayerId = UUID.randomUUID().toString()
-                            val bgFile = "layer_${bgLayerId}.png"
-                            projectRepository.saveLayerBitmap(workingDoc.projectId, bgFile, bgBitmap)
-                            proxyLayerBitmaps[bgLayerId] = ProjectRepository.scaleDownIfNeeded(bgBitmap, 1440)
-                            loadedLayerFileNames[bgLayerId] = bgFile
-                            val bgLayer = EditorLayer(
-                                id = bgLayerId,
-                                name = "AI BG: ${action.prompt.take(14)}",
-                                type = LayerType.AI_GENERATED,
-                                imageFileName = bgFile,
-                                visible = true,
-                                opacity = 1f,
-                                blendMode = LayerBlendMode.NORMAL
-                            )
-                            workingDoc = workingDoc.copy(layers = listOf(bgLayer) + workingDoc.layers)
-                            tags += "Replace BG"
+                            if (bgBitmap != null) {
+                                val bgLayerId = UUID.randomUUID().toString()
+                                val bgFile = "layer_${bgLayerId}.png"
+                                projectRepository.saveLayerBitmap(workingDoc.projectId, bgFile, bgBitmap)
+                                proxyLayerBitmaps[bgLayerId] = ProjectRepository.scaleDownIfNeeded(bgBitmap, 1440)
+                                loadedLayerFileNames[bgLayerId] = bgFile
+                                val bgLayer = EditorLayer(
+                                    id = bgLayerId,
+                                    name = "AI BG: ${action.prompt.take(14)}",
+                                    type = LayerType.AI_GENERATED,
+                                    imageFileName = bgFile,
+                                    visible = true,
+                                    opacity = 1f,
+                                    blendMode = LayerBlendMode.NORMAL
+                                )
+                                workingDoc = workingDoc.copy(layers = listOf(bgLayer) + workingDoc.layers)
+                                tags += "Replace BG"
+                            } else {
+                                tags += "BG Unavailable (no SD model)"
+                            }
                         }
                         is StudioAiAction.RetouchClothes -> {
                             val active = workingDoc.layers.find { it.id == workingDoc.activeLayerId }
@@ -1003,18 +998,10 @@ class EditorViewModel(
                                     prompt = action.prompt,
                                     width = workingDoc.canvasWidth.coerceIn(512, 1024),
                                     height = workingDoc.canvasHeight.coerceIn(512, 1024)
-                                ).getOrElse {
-                                    LocalPromptImageEngine.generateFromPrompt(
-                                        prompt = action.prompt,
-                                        styleOverride = ProceduralArtStyle.AUTO_FROM_PROMPT,
-                                        size = 1024
-                                    )
-                                }
+                                ).getOrThrow()
                             } else {
-                                LocalPromptImageEngine.generateFromPrompt(
-                                    prompt = action.prompt,
-                                    styleOverride = ProceduralArtStyle.AUTO_FROM_PROMPT,
-                                    size = 1024
+                                throw IllegalStateException(
+                                    "No image model available. Download the on-device SD model from Model Hub > Image, connect a WebUI/ComfyUI server, or switch to Online."
                                 )
                             }
                             val newId = UUID.randomUUID().toString()

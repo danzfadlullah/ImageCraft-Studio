@@ -152,6 +152,7 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
         withContext(Dispatchers.Default) {
             runCatching {
                 require(isModelSetAvailable()) { "On-device SD model set not downloaded" }
+                TelemetryMonitor.onGenerationStarted(prompt, totalSteps = numSteps)
                 val tok = getTokenizer()
                 val options = Interpreter.Options().setNumThreads(4)
                 val textInterpreter = Interpreter(File(modelsDir, TEXT_ENCODER_FILE), options)
@@ -188,6 +189,7 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                             (guided[i] * sqrtOneMinusAPrev + sqrtAPrev * predX0).toFloat()
                         }
                         latent = next
+                        TelemetryMonitor.onGenerationStep(timesteps.size - index)
                         if ((timesteps.size - index) % 5 == 0) {
                             AppLogger.i(TAG, "diffusion step ${timesteps.size - index}/${timesteps.size}")
                         }
@@ -195,6 +197,7 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
 
                     val decoded = runDecoder(decoderInterpreter, latent)
                     val bitmap = decodedToBitmap(decoded)
+                    TelemetryMonitor.onGenerationFinished()
                     AppLogger.i(TAG, "on-device SD generation done ${bitmap.width}x${bitmap.height}")
                     bitmap
                 } finally {

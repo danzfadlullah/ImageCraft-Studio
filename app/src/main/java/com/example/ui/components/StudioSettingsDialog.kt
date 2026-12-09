@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.engine.ai.AppLogger
+import com.example.engine.ai.TelemetryMonitor
 import com.example.engine.update.UPDATE_CHECK_FAILED
 import com.example.engine.update.UPDATE_UP_TO_DATE
 import com.example.model.CloudGeminiPath
@@ -346,6 +347,13 @@ fun StudioSettingsDialog(
 
                 item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
 
+                // Live device telemetry + last generation stats
+                item {
+                    TelemetrySummaryPanel()
+                }
+
+                item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+
                 // Developer logs (embedded SD server, auth, updates)
                 item {
                     AppLogPanel()
@@ -427,6 +435,79 @@ private fun AppLogPanel() {
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelemetrySummaryPanel() {
+    val snapshot by TelemetryMonitor.snapshot.collectAsState()
+    val lastGeneration by TelemetryMonitor.lastGeneration.collectAsState()
+    Column {
+        Text(
+            text = stringResource(R.string.section_telemetry),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.telemetry_cpu_format,
+                        String.format(java.util.Locale.US, "%.0f", snapshot.cpuPercent),
+                        snapshot.cores
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(
+                        R.string.telemetry_ram_format,
+                        String.format(java.util.Locale.US, "%.0f", snapshot.rssMb),
+                        String.format(java.util.Locale.US, "%.1f", snapshot.freeRamMb / 1024.0),
+                        String.format(java.util.Locale.US, "%.1f", snapshot.totalRamMb / 1024.0)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.telemetry_gpu_format, snapshot.gpuInfo),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.telemetry_thermal_format, snapshot.thermalStatus),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val last = lastGeneration
+                if (last == null) {
+                    Text(
+                        text = stringResource(R.string.telemetry_no_gen),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        text = stringResource(
+                            R.string.telemetry_last_gen_format,
+                            String.format(java.util.Locale.US, "%.2f", last.stepsPerSecond),
+                            last.steps,
+                            String.format(java.util.Locale.US, "%.1f", last.durationMs / 1000f),
+                            String.format(java.util.Locale.US, "%.0f", last.peakRssMb)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

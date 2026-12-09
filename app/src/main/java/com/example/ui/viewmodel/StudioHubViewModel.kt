@@ -15,8 +15,6 @@ import com.example.engine.ai.DeviceProfiler
 import com.example.engine.ai.EmbeddedDiffusionServer
 import com.example.engine.ai.ModelHubRepository
 import com.example.BuildConfig
-import com.example.engine.image.LocalPromptImageEngine
-import com.example.engine.image.ProceduralArtStyle
 import com.example.engine.update.AppUpdateChecker
 import com.example.engine.update.AppUpdateState
 import com.example.engine.update.AvailableUpdate
@@ -250,18 +248,25 @@ class StudioHubViewModel(
 
     fun createFromPrompt(
         prompt: String,
-        style: ProceduralArtStyle,
         titlePrefix: String,
         onCreated: (String) -> Unit
     ) {
         viewModelScope.launch {
             _creationState.value = HubCreationState(isCreating = true)
-            val bitmap = LocalPromptImageEngine.generateFromPrompt(prompt = prompt, styleOverride = style)
-            val title = "$titlePrefix: ${prompt.take(18).ifBlank { "AI" }}"
-            val doc = projectRepository.createProjectFromBitmap(bitmap, title)
-            bitmap.recycle()
-            _creationState.value = HubCreationState(isCreating = false)
-            onCreated(doc.projectId)
+            runCatching { embeddedDiffusionServer.generateTextToImage(prompt) }
+                .onSuccess { bitmap ->
+                    val title = "$titlePrefix: ${prompt.take(18).ifBlank { "AI" }}"
+                    val doc = projectRepository.createProjectFromBitmap(bitmap, title)
+                    bitmap.recycle()
+                    _creationState.value = HubCreationState(isCreating = false)
+                    onCreated(doc.projectId)
+                }
+                .onFailure { err ->
+                    _creationState.value = HubCreationState(
+                        isCreating = false,
+                        errorMessage = err.message ?: "Generation failed"
+                    )
+                }
         }
     }
 

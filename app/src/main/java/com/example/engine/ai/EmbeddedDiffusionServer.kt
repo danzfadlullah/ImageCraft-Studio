@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import com.example.engine.image.LayerCompositor
-import com.example.engine.image.LocalPromptImageEngine
 import com.example.engine.image.OneTapEnhancer
 import com.example.model.EditorLayer
 import com.example.model.FilterPreset
@@ -144,21 +143,22 @@ class EmbeddedDiffusionServer(
         else -> 404 to JSONObject().put("detail", "not found: $method $path").toString()
     }
 
+    /**
+     * Direct (non-HTTP) neural text-to-image entry point used by the hub.
+     * Throws when no on-device SD model set is downloaded — no procedural
+     * stand-ins are generated.
+     */
+    suspend fun generateTextToImage(prompt: String): Bitmap {
+        val engine = onDeviceEngine?.takeIf { it.isModelSetAvailable() }
+            ?: throw IllegalStateException(
+                "On-device SD model not downloaded. Download it from Model Hub > Image."
+            )
+        return engine.generate(prompt).getOrThrow()
+    }
+
     private fun txt2Img(request: JSONObject): String {
         val prompt = request.optString("prompt").ifBlank { "scenic artwork" }
-        val width = request.optInt("width", 512)
-        val height = request.optInt("height", 512)
-        val size = min(width, height).coerceIn(512, 1024)
-        val neuralBitmap = onDeviceEngine
-            ?.takeIf { it.isModelSetAvailable() }
-            ?.let { engine ->
-                runCatching { runBlocking { engine.generate(prompt).getOrThrow() } }
-                    .onFailure { AppLogger.w(TAG, "neural txt2img failed, falling back to procedural: ${it.message}") }
-                    .getOrNull()
-            }
-        val bitmap = neuralBitmap ?: runBlocking {
-            LocalPromptImageEngine.generateFromPrompt(prompt = prompt, size = size)
-        }
+        val bitmap = runBlocking { generateTextToImage(prompt) }
         AppLogger.i(TAG, "txt2img done ${bitmap.width}x${bitmap.height} prompt=\"${prompt.take(60)}\"")
         return imagesJson(bitmap)
     }

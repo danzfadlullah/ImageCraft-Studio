@@ -142,8 +142,8 @@ class MainActivity : AppCompatActivity() {
                                             navController.navigate("editor/$id")
                                         }
                                     },
-                                    onCreateFromPrompt = { prompt, style, prefix ->
-                                        rootHubVm.createFromPrompt(prompt, style, prefix) { id ->
+                                    onCreateFromPrompt = { prompt, prefix ->
+                                        rootHubVm.createFromPrompt(prompt, prefix) { id ->
                                             navController.navigate("editor/$id")
                                         }
                                     },

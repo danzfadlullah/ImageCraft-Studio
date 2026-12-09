@@ -80,6 +80,7 @@ import com.example.ui.components.CurvesPanel
 import com.example.ui.components.InteractiveCanvas
 import com.example.ui.components.LayersPanel
 import com.example.ui.components.MaskBrushPanel
+import com.example.ui.components.TelemetryLiveCard
 import com.example.ui.theme.LocalStudioUiConfig
 import com.example.ui.viewmodel.EditorUiState
 import com.example.ui.viewmodel.EditorViewModel
@@ -416,20 +417,25 @@ fun EditorWorkspaceScreen(
                         shape = MaterialTheme.shapes.large,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                color = uiConfig.accentGold,
-                                modifier = Modifier.size(26.dp),
-                                strokeWidth = 3.dp
-                            )
-                            Text(
-                                text = uiState.processingLabel ?: stringResource(R.string.status_exporting),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                        Column {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    color = uiConfig.accentGold,
+                                    modifier = Modifier.size(26.dp),
+                                    strokeWidth = 3.dp
+                                )
+                                Text(
+                                    text = uiState.processingLabel ?: stringResource(R.string.status_exporting),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            TelemetryLiveCard(
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
                             )
                         }
                     }
