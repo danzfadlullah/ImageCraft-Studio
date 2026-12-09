@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -56,6 +57,7 @@ private fun Throwable.isAccountReauthFailure(): Boolean {
     while (t != null) {
         if (t is com.google.android.gms.common.api.ApiException && t.statusCode == 16) return true
         if (t.message?.contains("Account reauth failed", ignoreCase = true) == true) return true
+        if (t.message?.contains("[16]") == true) return true
         t = t.cause
     }
     return false
@@ -167,20 +169,41 @@ class AuthSessionManager(
         }
     }
 
+    // One-tap sign-in can fail with GMS status 16 ("Account reauth failed")
+    // when the previously authorized account needs re-authentication.
+    // Retry once through the full account picker, which can re-authenticate.
+    private suspend fun fetchGoogleCredential(activity: Activity, clientId: String): Credential {
+        val oneTapOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+        val oneTapRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(oneTapOption)
+            .build()
+        try {
+            return credentialManager.getCredential(activity, oneTapRequest).credential
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!e.isAccountReauthFailure()) throw e
+            Log.w("Auth", "One-tap reauth failed; retrying via account picker: ${e.message}")
+        }
+        val pickerOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(clientId)
+            .setAutoSelectEnabled(false)
+            .build()
+        val pickerRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(pickerOption)
+            .build()
+        return credentialManager.getCredential(activity, pickerRequest).credential
+    }
+
     suspend fun signInInteractive(activity: Activity): Result<GoogleAccountSession> {
         val auth = firebaseAuthOrNull
             ?: return Result.failure(FirebaseNotConfiguredException())
         val clientId = webClientIdOrNull(activity)
             ?: return Result.failure(FirebaseNotConfiguredException())
 
-        val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build()
-
         return try {
-            val result = credentialManager.getCredential(activity, request)
-            val cred = result.credential
+            val cred = fetchGoogleCredential(activity, clientId)
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 val authResult = auth

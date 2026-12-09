@@ -580,9 +580,12 @@ fun FirstRunWizardScreen(
 
                                     if (!authErrorMessage.isNullOrBlank()) {
                                         Text(
-                                            text = when (authErrorMessage) {
-                                                FIREBASE_NOT_CONFIGURED -> stringResource(R.string.firebase_not_configured_message)
-                                                AUTH_REAUTH_FAILED -> stringResource(R.string.auth_reauth_failed_message)
+                                            text = when {
+                                                authErrorMessage == FIREBASE_NOT_CONFIGURED ->
+                                                    stringResource(R.string.firebase_not_configured_message)
+                                                authErrorMessage == AUTH_REAUTH_FAILED ||
+                                                    authErrorMessage.contains("reauth", ignoreCase = true) ->
+                                                    stringResource(R.string.auth_reauth_failed_message)
                                                 else -> authErrorMessage
                                             },
                                             style = MaterialTheme.typography.bodySmall,

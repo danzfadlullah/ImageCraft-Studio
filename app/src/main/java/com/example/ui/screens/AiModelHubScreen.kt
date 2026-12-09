@@ -279,9 +279,12 @@ fun AiModelHubScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = when (uiState.errorMessage) {
-                                FIREBASE_NOT_CONFIGURED -> stringResource(R.string.firebase_not_configured_message)
-                                AUTH_REAUTH_FAILED -> stringResource(R.string.auth_reauth_failed_message)
+                            text = when {
+                                uiState.errorMessage == FIREBASE_NOT_CONFIGURED ->
+                                    stringResource(R.string.firebase_not_configured_message)
+                                uiState.errorMessage == AUTH_REAUTH_FAILED ||
+                                    uiState.errorMessage?.contains("reauth", ignoreCase = true) == true ->
+                                    stringResource(R.string.auth_reauth_failed_message)
                                 else -> uiState.errorMessage ?: uiState.statusMessage.orEmpty()
                             },
                             style = MaterialTheme.typography.bodySmall,
