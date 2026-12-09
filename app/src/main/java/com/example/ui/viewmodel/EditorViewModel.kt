@@ -654,10 +654,12 @@ class EditorViewModel(
 
         val currentMode = aiExecutionMode.value
         val session = googleSession.value
-        // Hybrid routing: capable devices stay offline; weaker devices with a
-        // cloud session route generation to Cloud Gemini automatically.
+        // Hybrid routing: capable devices stays offline only when the on-device
+        // SD model is actually downloaded; otherwise a cloud session takes over.
+        val sdModelInstalled = installedModels.value.any { it.id == "sd15-tflite-dynamic" }
         val deviceSupportsOnDevice = _deviceProfile.value.totalRamGb >= 6.0 &&
-            _deviceProfile.value.supportedAbis.any { it.contains("64") }
+            _deviceProfile.value.supportedAbis.any { it.contains("64") } &&
+            sdModelInstalled
         val isOnlineMode = currentMode.isOnline || (!deviceSupportsOnDevice && session.isSignedIn)
 
         if (isOnlineMode && !session.isSignedIn) {
