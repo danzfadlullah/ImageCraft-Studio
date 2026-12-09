@@ -104,10 +104,10 @@ class EditorViewModel(
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     val activeAiModel: StateFlow<InstalledAiModel?> = modelHubRepository.observeActiveModel()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val installedModels: StateFlow<List<InstalledAiModel>> = modelHubRepository.observeInstalledModels()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val userPresets: StateFlow<List<PresetEntity>> = projectRepository.observePresets()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
