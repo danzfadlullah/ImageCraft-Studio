@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ImageCraft Studio mark: cream photo card with horizon wave and sun over a
-  soft offset layer, on terracotta. Mirrors the launcher PNGs and
-  drawable-nodpi/ic_imagecraft_logo.png; keep the three in sync.
+  ImageCraft Studio mark (from the supplied logo project SVG, 120-unit grid
+  scaled to the adaptive safe zone): cream photo card with horizon wave and
+  sun over a soft offset layer, on terracotta. Mirrors the launcher PNGs
+  rendered from the same SVG; keep all three in sync.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -11,22 +12,21 @@
     android:viewportHeight="108">
     <!-- offset back layer -->
     <path
-        android:pathData="M49.7,21.6 H68 A10.8,10.8 0 0 1 78.8,32.4 V50.8 A10.8,10.8 0 0 1 68,61.6 H49.7 A10.8,10.8 0 0 1 38.9,50.8 V32.4 A10.8,10.8 0 0 1 49.7,21.6 Z"
-        android:fillColor="#AAE0956F" />
+        android:pathData="M48.2,25.2 H72.7 A10.1,10.1 0 0 1 82.8,35.3 V59.8 A10.1,10.1 0 0 1 72.7,69.8 H48.2 A10.1,10.1 0 0 1 38.2,59.8 V35.3 A10.1,10.1 0 0 1 48.2,25.2 Z"
+        android:fillColor="#61FBF3E8" />
     <!-- inner photo card -->
     <path
-        android:pathData="M35.6,32.4 H59.4 A9.7,9.7 0 0 1 69.1,42.1 V68.1 A9.7,9.7 0 0 1 59.4,77.8 H35.6 A9.7,9.7 0 0 1 25.9,68.1 V42.1 A9.7,9.7 0 0 1 35.6,32.4 Z"
-        android:fillColor="#FFF3E0" />
+        android:pathData="M35.3,38.2 H59.8 A10.1,10.1 0 0 1 69.8,48.2 V72.7 A10.1,10.1 0 0 1 59.8,82.8 H35.3 A10.1,10.1 0 0 1 25.2,72.7 V48.2 A10.1,10.1 0 0 1 35.3,38.2 Z"
+        android:fillColor="#FBF3E8" />
     <!-- sun -->
     <path
-        android:pathData="M65.3,44.8 A4.3,4.3 0 1 1 56.7,44.8 A4.3,4.3 0 1 1 65.3,44.8 Z"
-        android:fillColor="#E8A33D" />
+        android:pathData="M61.9,52.6 A5,5 0 1 1 51.8,52.6 A5,5 0 1 1 61.9,52.6 Z"
+        android:fillColor="#E9A23B" />
     <!-- horizon wave -->
     <path
-        android:pathData="M30.8,71.8 L35.6,67 L41,65.3 L46.4,66.4 L51.8,63.7 L58.3,59.4 L64.8,55.6 L69.1,53.5"
+        android:pathData="M29.5,75.6 C39.6,55.4 51.1,78.5 65.5,58.3"
         android:fillColor="#00000000"
-        android:strokeWidth="4.9"
-        android:strokeColor="#B04828"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:strokeWidth="3.6"
+        android:strokeColor="#C65D3B"
+        android:strokeLineCap="round" />
 </vector>
