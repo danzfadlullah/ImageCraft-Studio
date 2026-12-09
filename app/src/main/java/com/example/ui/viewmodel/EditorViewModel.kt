@@ -133,6 +133,14 @@ class EditorViewModel(
         aiJob = null
         _uiState.update { it.copy(isProcessingAi = false, processingLabel = null) }
     }
+
+    fun setHudPosition(position: com.example.engine.ai.HudPosition) {
+        viewModelScope.launch {
+            preferencesStore.saveHudConfig(
+                com.example.engine.ai.TelemetryMonitor.hudConfig.value.copy(position = position)
+            )
+        }
+    }
     private var loadedProjectId: String? = null
 
     fun loadProject(projectId: String) {

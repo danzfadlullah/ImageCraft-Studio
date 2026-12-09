@@ -210,51 +210,32 @@ class OnDeviceDiffusionEngine(
     }
 
     /**
-     * Compiles [file] with progressively weaker accelerator sets until one
-     * works (NPU -> GPU -> CPU). JIT NPU compilation of the dynamic SD
-     * models can fail on some drivers; LiteRT's internal fallback only
-     * covers unavailable accelerators, not compile-time failures.
+     * Compiles [file] with exactly the requested accelerators that the
+     * device reports available. No retries with weaker sets: compile
+     * failures surface to the caller so the failing backend is visible
+     * in logs/UI instead of being masked by a silent fallback.
      */
-    private fun createCompiledWithFallback(
+    private fun createCompiledStrict(
         file: File,
         accelerators: Set<Accelerator>,
         env: Environment
     ): CompiledModel {
-        val attempts = mutableListOf(accelerators)
-        if (Accelerator.NPU in accelerators) {
-            attempts += setOf(Accelerator.GPU, Accelerator.CPU)
-        }
-        if (Accelerator.GPU in accelerators) {
-            attempts += setOf(Accelerator.CPU)
-        }
-        val freeBytes = freeRamBytes()
-        val usableAttempts = if (freeBytes < 3_000_000_000L) {
-            AppLogger.w(
-                TAG,
-                "low free RAM (${freeBytes / 1_000_000} MB); skipping NPU compilation attempts"
+        if (Accelerator.NPU in accelerators && freeRamBytes() < 3_000_000_000L) {
+            throw IllegalStateException(
+                "Insufficient free RAM for NPU compilation " +
+                    "(${freeRamBytes() / 1_000_000} MB free, need ~3 GB). " +
+                    "Free up memory or choose GPU/CPU backend in Settings."
             )
-            attempts.filterNot { Accelerator.NPU in it }
-        } else {
-            attempts
         }
-        val effectiveAttempts =
-            if (usableAttempts.isEmpty()) listOf(setOf(Accelerator.CPU)) else usableAttempts
-        var lastError: Throwable? = null
-        for (attempt in effectiveAttempts.distinct()) {
-            try {
-                val model = CompiledModel.create(
-                    file.absolutePath,
-                    CompiledModel.Options(*attempt.toTypedArray()),
-                    env
-                )
-                AppLogger.i(TAG, "compiled ${file.name} with $attempt")
-                return model
-            } catch (e: Throwable) {
-                lastError = e
-                AppLogger.w(TAG, "compile failed with $attempt for ${file.name}: ${e.message}")
-            }
-        }
-        throw lastError ?: IllegalStateException("Failed to compile ${file.name}")
+        val available = runCatching { env.availableAccelerators }.getOrDefault(emptySet())
+        val chosen = accelerators.filter { it in available }.toSet()
+        val effective = if (chosen.isEmpty()) setOf(Accelerator.CPU) else chosen
+        AppLogger.i(TAG, "compiling ${file.name} strict with $effective")
+        return CompiledModel.create(
+            file.absolutePath,
+            CompiledModel.Options(*effective.toTypedArray()),
+            env
+        )
     }
 
     private fun freeRamBytes(): Long = runCatching {
@@ -294,12 +275,8 @@ class OnDeviceDiffusionEngine(
         config: GenerationConfig = GenerationConfig.DEFAULT
     ): Result<Bitmap> {
         if (config.experimentalFixedBatch && isFixedSetAvailable()) {
-            val fixed = generateFixed(prompt, config)
-            if (fixed.isSuccess) return fixed
-            AppLogger.w(
-                TAG,
-                "fixed-batch pipeline failed, falling back to dynamic: ${fixed.exceptionOrNull()?.message}"
-            )
+            // Strict: no silent fallback — failures surface as-is.
+            return generateFixed(prompt, config)
         }
         return generateDynamic(prompt, config)
     }
@@ -325,14 +302,14 @@ class OnDeviceDiffusionEngine(
                 val accelerators = acceleratorsFor(config)
                 AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)}) accelerators=$accelerators")
                 val textRunner = CompiledRunner(
-                    createCompiledWithFallback(
+                    createCompiledStrict(
                         File(modelsDir, TEXT_ENCODER_FILE),
                         setOf(Accelerator.CPU),
                         env
                     )
                 )
                 val diffusionRunner = CompiledRunner(
-                    createCompiledWithFallback(
+                    createCompiledStrict(
                         File(modelsDir, DIFFUSION_FILE),
                         accelerators,
                         env
@@ -376,7 +353,7 @@ class OnDeviceDiffusionEngine(
                     }
 
                     val decoded = CompiledRunner(
-                        createCompiledWithFallback(
+                        createCompiledStrict(
                             File(modelsDir, DECODER_FILE),
                             setOf(Accelerator.CPU),
                             env
@@ -487,14 +464,14 @@ class OnDeviceDiffusionEngine(
                 val accelerators = acceleratorsFor(config)
                 AppLogger.i(TAG, "fixed-batch generation accelerators=$accelerators")
                 val textRunner = CompiledRunner(
-                    createCompiledWithFallback(
+                    createCompiledStrict(
                         File(modelsDir, TEXT_ENCODER_FIXED_FILE), setOf(Accelerator.CPU), env
                     )
                 )
-                val firstModel = createCompiledWithFallback(
+                val firstModel = createCompiledStrict(
                     File(modelsDir, DIFFUSION_FIRST_FIXED_FILE), accelerators, env
                 )
-                val secondModel = createCompiledWithFallback(
+                val secondModel = createCompiledStrict(
                     File(modelsDir, DIFFUSION_SECOND_FIXED_FILE), accelerators, env
                 )
                 val firstInContext = firstModel.createInputBuffer(FIRST_INPUT_CONTEXT)
@@ -568,7 +545,7 @@ class OnDeviceDiffusionEngine(
                         latent.copyInto(it, LATENT_COUNT)
                     }
                     val decoded = CompiledRunner(
-                        createCompiledWithFallback(
+                        createCompiledStrict(
                             File(modelsDir, DECODER_FIXED_FILE), setOf(Accelerator.CPU), env
                         )
                     ).use { runner -> runner.run(listOf(finalBatch)) }

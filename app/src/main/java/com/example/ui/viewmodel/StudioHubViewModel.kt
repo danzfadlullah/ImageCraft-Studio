@@ -51,8 +51,7 @@ class StudioHubViewModel(
     private val preferencesStore: PreferencesStore,
     private val authSessionManager: AuthSessionManager,
     private val appUpdateChecker: AppUpdateChecker,
-    private val embeddedDiffusionServer: EmbeddedDiffusionServer,
-    private val cloudGeminiClient: com.example.engine.ai.CloudGeminiClient
+    private val embeddedDiffusionServer: EmbeddedDiffusionServer
 ) : ViewModel() {
 
     val recentProjects: StateFlow<List<ProjectEntity>> = projectRepository.observeAllProjects()
@@ -352,19 +351,6 @@ class StudioHubViewModel(
         creationJob = viewModelScope.launch {
             _creationState.value = HubCreationState(isCreating = true)
             runCatching { embeddedDiffusionServer.generateTextToImage(prompt) }
-                .recoverCatching { err ->
-                    if (err is CancellationException) throw err
-                    // Hybrid fallback: no on-device SD model -> Cloud Gemini.
-                    val session = authSessionManager.sessionFlow.value
-                    if (!session.isSignedIn) throw err
-                    val key = authSessionManager.getActivePersonalApiKey()
-                    cloudGeminiClient.editOrGenerateImage(
-                        prompt = prompt,
-                        sourceBitmap = null,
-                        path = session.selectedPath,
-                        personalApiKey = key
-                    ).getOrThrow()
-                }
                 .onSuccess { bitmap ->
                     val title = "$titlePrefix: ${prompt.take(18).ifBlank { "AI" }}"
                     val doc = projectRepository.createProjectFromBitmap(bitmap, title)

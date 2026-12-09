@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -67,7 +69,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntOffset
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -114,6 +121,9 @@ fun EditorWorkspaceScreen(
     val aiExecutionMode by viewModel.aiExecutionMode.collectAsStateWithLifecycle()
     val googleSession by viewModel.googleSession.collectAsStateWithLifecycle()
     val hudConfig by TelemetryMonitor.hudConfig.collectAsState()
+    var hudOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var hudCardSize by remember { mutableStateOf(IntSize.Zero) }
+    var hudContainerSize by remember { mutableStateOf(IntSize.Zero) }
 
     val promptRunningLabel = stringResource(R.string.status_ai_prompt_running)
     val offlineGuidanceFormat = stringResource(R.string.ai_offline_object_guidance_format)
@@ -264,6 +274,7 @@ fun EditorWorkspaceScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { hudContainerSize = it }
                 .padding(innerPadding)
         ) {
             val isWide = maxWidth >= 720.dp
@@ -453,6 +464,53 @@ fun EditorWorkspaceScreen(
                             com.example.engine.ai.HudPosition.BOTTOM_END -> Alignment.BottomEnd
                         }
                     )
+                    .offset { hudOffset }
+                    .onSizeChanged { hudCardSize = it }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                hudOffset += dragAmount.roundToIntOffset()
+                            },
+                            onDragEnd = {
+                                val container = hudContainerSize
+                                val card = hudCardSize
+                                if (container.width > 0 && card.width > 0) {
+                                    val originX = when (hudConfig.position) {
+                                        com.example.engine.ai.HudPosition.TOP_START,
+                                        com.example.engine.ai.HudPosition.BOTTOM_START -> 0
+                                        com.example.engine.ai.HudPosition.TOP_END,
+                                        com.example.engine.ai.HudPosition.BOTTOM_END -> container.width - card.width
+                                    }
+                                    val originY = when (hudConfig.position) {
+                                        com.example.engine.ai.HudPosition.TOP_START,
+                                        com.example.engine.ai.HudPosition.TOP_END -> 0
+                                        com.example.engine.ai.HudPosition.BOTTOM_START,
+                                        com.example.engine.ai.HudPosition.BOTTOM_END -> container.height - card.height
+                                    }
+                                    val centerX = originX + hudOffset.x + card.width / 2
+                                    val centerY = originY + hudOffset.y + card.height / 2
+                                    val corner = when {
+                                        centerY < container.height / 2 ->
+                                            if (centerX < container.width / 2) {
+                                                com.example.engine.ai.HudPosition.TOP_START
+                                            } else {
+                                                com.example.engine.ai.HudPosition.TOP_END
+                                            }
+                                        else ->
+                                            if (centerX < container.width / 2) {
+                                                com.example.engine.ai.HudPosition.BOTTOM_START
+                                            } else {
+                                                com.example.engine.ai.HudPosition.BOTTOM_END
+                                            }
+                                    }
+                                    viewModel.setHudPosition(corner)
+                                }
+                                hudOffset = IntOffset.Zero
+                            },
+                            onDragCancel = { hudOffset = IntOffset.Zero }
+                        )
+                    }
                     .padding(16.dp)
                     .widthIn(max = 320.dp)
             )

@@ -56,8 +56,7 @@ class AppContainer(context: Context) {
                         preferencesStore = preferencesStore,
                         authSessionManager = authSessionManager,
                         appUpdateChecker = appUpdateChecker,
-                        embeddedDiffusionServer = embeddedDiffusionServer,
-                        cloudGeminiClient = cloudGeminiClient
+                        embeddedDiffusionServer = embeddedDiffusionServer
                     ) as T
                 modelClass.isAssignableFrom(ModelHubViewModel::class.java) ->
                     ModelHubViewModel(
