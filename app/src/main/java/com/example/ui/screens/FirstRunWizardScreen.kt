@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.AUTH_NO_CREDENTIALS
 import com.example.engine.ai.AUTH_REAUTH_FAILED
 import com.example.engine.ai.FIREBASE_NOT_CONFIGURED
 import com.example.model.CloudGeminiPath
@@ -586,6 +587,9 @@ fun FirstRunWizardScreen(
                                                 authErrorMessage == AUTH_REAUTH_FAILED ||
                                                     authErrorMessage.contains("reauth", ignoreCase = true) ->
                                                     stringResource(R.string.auth_reauth_failed_message)
+                                                authErrorMessage == AUTH_NO_CREDENTIALS ||
+                                                    authErrorMessage.contains("No credentials", ignoreCase = true) ->
+                                                    stringResource(R.string.auth_no_credentials_message)
                                                 else -> authErrorMessage
                                             },
                                             style = MaterialTheme.typography.bodySmall,

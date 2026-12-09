@@ -52,6 +52,22 @@ const val AUTH_REAUTH_FAILED = "AUTH_REAUTH_FAILED"
 
 class AuthReauthFailedException : IllegalStateException(AUTH_REAUTH_FAILED)
 
+// Credential Manager found no usable Google account on the device
+// ("No credentials available") — usually no Google account exists at
+// system level yet, or Play Services needs an update/cache clear.
+const val AUTH_NO_CREDENTIALS = "AUTH_NO_CREDENTIALS"
+
+class AuthNoCredentialsException : IllegalStateException(AUTH_NO_CREDENTIALS)
+
+private fun Throwable.isNoCredentialsFailure(): Boolean {
+    var t: Throwable? = this
+    while (t != null) {
+        if (t.message?.contains("No credentials available", ignoreCase = true) == true) return true
+        t = t.cause
+    }
+    return false
+}
+
 private fun Throwable.isAccountReauthFailure(): Boolean {
     var t: Throwable? = this
     while (t != null) {
@@ -232,6 +248,9 @@ class AuthSessionManager(
             if (e.isAccountReauthFailure()) {
                 Log.w("Auth", "Google Sign-In reauth failed (check SHA-1 registration): ${e.message}")
                 Result.failure(AuthReauthFailedException())
+            } else if (e.isNoCredentialsFailure()) {
+                Log.w("Auth", "Google Sign-In: no credentials available on device: ${e.message}")
+                Result.failure(AuthNoCredentialsException())
             } else {
                 Log.e("Auth", "Google Sign-In failed", e)
                 Result.failure(e)

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.engine.ai.AUTH_NO_CREDENTIALS
 import com.example.engine.ai.AUTH_REAUTH_FAILED
 import com.example.engine.ai.DeviceProfiler
 import com.example.engine.ai.FIREBASE_NOT_CONFIGURED
@@ -286,6 +287,9 @@ fun AiModelHubScreen(
                                 uiState.errorMessage == AUTH_REAUTH_FAILED ||
                                     uiState.errorMessage?.contains("reauth", ignoreCase = true) == true ->
                                     stringResource(R.string.auth_reauth_failed_message)
+                                uiState.errorMessage == AUTH_NO_CREDENTIALS ||
+                                    uiState.errorMessage?.contains("No credentials", ignoreCase = true) == true ->
+                                    stringResource(R.string.auth_no_credentials_message)
                                 else -> uiState.errorMessage ?: uiState.statusMessage.orEmpty()
                             },
                             style = MaterialTheme.typography.bodySmall,
