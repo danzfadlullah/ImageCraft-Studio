@@ -257,7 +257,7 @@ class AuthSessionManager(
         auth: FirebaseAuth,
         clientId: String
     ): Result<GoogleAccountSession>? {
-        return runCatching {
+        val account = try {
             val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                 .requestIdToken(clientId)
                 .requestEmail()
@@ -265,11 +265,24 @@ class AuthSessionManager(
             val client = GoogleSignIn.getClient(activity, options)
             val deferred = CompletableDeferred<GoogleSignInAccount?>()
             pendingLegacySignIn = deferred
+            AppLogger.i("Auth", "launching legacy Google sign-in picker")
             activity.startActivityForResult(client.signInIntent, LEGACY_SIGN_IN_REQUEST_CODE)
-            val account = withTimeoutOrNull(120_000) { deferred.await() } ?: return null
-            val idToken = account.idToken ?: return null
-            Result.success(exchangeGoogleIdToken(auth, idToken).getOrThrow())
-        }.getOrNull()
+            withTimeoutOrNull(120_000) { deferred.await() }
+        } catch (e: Exception) {
+            AppLogger.w("Auth", "legacy sign-in launch/await failed: ${e.message}")
+            return null
+        }
+        if (account == null) {
+            AppLogger.w("Auth", "legacy sign-in cancelled or timed out")
+            return null
+        }
+        val idToken = account.idToken
+        if (idToken.isNullOrBlank()) {
+            AppLogger.w("Auth", "legacy sign-in returned no ID token")
+            return null
+        }
+        AppLogger.i("Auth", "legacy sign-in account ready, exchanging token with Firebase")
+        return exchangeGoogleIdToken(auth, idToken)
     }
 
     suspend fun signInInteractive(activity: Activity): Result<GoogleAccountSession> {
@@ -297,12 +310,15 @@ class AuthSessionManager(
                 if (legacy != null) return legacy
             }
             if (e.isAccountReauthFailure()) {
+                AppLogger.w("Auth", "sign-in reauth failed: ${e.message}")
                 Log.w("Auth", "Google Sign-In reauth failed (check SHA-1 registration): ${e.message}")
                 Result.failure(AuthReauthFailedException())
             } else if (e.isNoCredentialsFailure()) {
+                AppLogger.w("Auth", "sign-in: no credentials available (${e.message}); trying legacy picker next")
                 Log.w("Auth", "Google Sign-In: no credentials available on device: ${e.message}")
                 Result.failure(AuthNoCredentialsException())
             } else {
+                AppLogger.e("Auth", "sign-in failed: ${e.message}")
                 Log.e("Auth", "Google Sign-In failed", e)
                 Result.failure(e)
             }

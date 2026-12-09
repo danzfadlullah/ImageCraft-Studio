@@ -206,6 +206,42 @@ class OnDeviceDiffusionEngine(
         }
     }
 
+    /**
+     * Compiles [file] with progressively weaker accelerator sets until one
+     * works (NPU -> GPU -> CPU). JIT NPU compilation of the dynamic SD
+     * models can fail on some drivers; LiteRT's internal fallback only
+     * covers unavailable accelerators, not compile-time failures.
+     */
+    private fun createCompiledWithFallback(
+        file: File,
+        accelerators: Set<Accelerator>,
+        env: Environment
+    ): CompiledModel {
+        val attempts = mutableListOf(accelerators)
+        if (Accelerator.NPU in accelerators) {
+            attempts += setOf(Accelerator.GPU, Accelerator.CPU)
+        }
+        if (Accelerator.GPU in accelerators) {
+            attempts += setOf(Accelerator.CPU)
+        }
+        var lastError: Throwable? = null
+        for (attempt in attempts.distinct()) {
+            try {
+                val model = CompiledModel.create(
+                    file.absolutePath,
+                    CompiledModel.Options(*attempt.toTypedArray()),
+                    env
+                )
+                AppLogger.i(TAG, "compiled ${file.name} with $attempt")
+                return model
+            } catch (e: Exception) {
+                lastError = e
+                AppLogger.w(TAG, "compile failed with $attempt for ${file.name}: ${e.message}")
+            }
+        }
+        throw lastError ?: IllegalStateException("Failed to compile ${file.name}")
+    }
+
     private class CompiledRunner(
         private val model: CompiledModel
     ) : AutoCloseable {
@@ -252,23 +288,23 @@ class OnDeviceDiffusionEngine(
                 val accelerators = acceleratorsFor(config)
                 AppLogger.i(TAG, "generating on-device SD image (${prompt.take(60)}) accelerators=$accelerators")
                 val textRunner = CompiledRunner(
-                    CompiledModel.create(
-                        File(modelsDir, TEXT_ENCODER_FILE).absolutePath,
-                        CompiledModel.Options(Accelerator.CPU),
+                    createCompiledWithFallback(
+                        File(modelsDir, TEXT_ENCODER_FILE),
+                        setOf(Accelerator.CPU),
                         env
                     )
                 )
                 val diffusionRunner = CompiledRunner(
-                    CompiledModel.create(
-                        File(modelsDir, DIFFUSION_FILE).absolutePath,
-                        CompiledModel.Options(*accelerators.toTypedArray()),
+                    createCompiledWithFallback(
+                        File(modelsDir, DIFFUSION_FILE),
+                        accelerators,
                         env
                     )
                 )
                 val decoderRunner = CompiledRunner(
-                    CompiledModel.create(
-                        File(modelsDir, DECODER_FILE).absolutePath,
-                        CompiledModel.Options(Accelerator.CPU),
+                    createCompiledWithFallback(
+                        File(modelsDir, DECODER_FILE),
+                        setOf(Accelerator.CPU),
                         env
                     )
                 )
