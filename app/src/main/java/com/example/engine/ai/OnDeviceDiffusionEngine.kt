@@ -204,12 +204,7 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                     GenerationBackend.CPU -> Interpreter(diffusionFile, options)
                     GenerationBackend.GPU, GenerationBackend.AUTO -> runCatching {
                         val gpuOptions = Interpreter.Options()
-                            .addDelegate(
-                                GpuDelegate(
-                                    GpuDelegate.Options()
-                                        .setIsPrecisionLossAllowed(config.allowFp16)
-                                )
-                            )
+                            .addDelegate(GpuDelegate())
                         Interpreter(diffusionFile, gpuOptions)
                     }.onFailure {
                         AppLogger.w(TAG, "GPU delegate unavailable, using CPU diffusion: ${it.message}")
