@@ -261,7 +261,7 @@
     <string name="ai_toggle_online">Online</string>
     <string name="ai_online_signin_prompt">Masuk dengan Google terlebih dahulu untuk menggunakan mesin AI Online Gemini.</string>
     <string name="ai_all_in_one_hint">Ketik perintah untuk membuat gambar baru atau mengedit foto…</string>
-    <string name="ai_offline_object_guidance_format">Menambahkan objek atau membuat \"%1$s\" memerlukan mode Online (Cloud Gemini) atau server Stable Diffusion lokal. Warna dan foto aslimu tetap aman tidak berubah.</string>
+    <string name="ai_offline_object_guidance_format">Menambahkan objek nyata seperti \"%1$s\" memerlukan mode Online (Cloud Gemini) atau server Stable Diffusion neural eksternal (WebUI/ComfyUI di PC). Server embedded di dalam aplikasi hanya bisa menata ulang foto dan membuat karya prosedural, jadi tidak bisa menambahkan objek asli — fotomu tidak diubah sama sekali.</string>
     <string name="action_switch_online_retry">Beralih ke Online &amp; Jalankan</string>
     <string name="ai_pending_prompt_after_signin">Setelah masuk, \"%1$s\" akan langsung dijalankan otomatis.</string>
 </resources>

@@ -270,7 +270,8 @@ class LocalLlmRunner(private val context: Context) {
     suspend fun planInSessionPrompt(
         prompt: String,
         activeModel: InstalledAiModel?,
-        hasLocalDiffusionServer: Boolean
+        hasLocalDiffusionServer: Boolean,
+        hasNeuralDiffusionServer: Boolean = hasLocalDiffusionServer
     ): com.example.model.EditorAiPlan = withContext(Dispatchers.IO) {
         val trimmed = prompt.trim()
         val text = trimmed.lowercase()
@@ -308,7 +309,7 @@ class LocalLlmRunner(private val context: Context) {
         val wantsHair = listOf("rambut", "hair", "poni", "gaya rambut", "kilau rambut", "hairstyle", "tata rambut", "волос", "头发", "髪").any { it in text }
         val wantsReplaceStyle = listOf("ubah gaya", "ganti", "replace", "change to", "turn into", "wear", "pakai", "berubah", "tukar").any { it in text }
 
-        if ((wantsClothes || wantsHair) && hasLocalDiffusionServer && wantsReplaceStyle) {
+        if ((wantsClothes || wantsHair) && hasNeuralDiffusionServer && wantsReplaceStyle) {
             actions += com.example.model.StudioAiAction.InpaintWithLocalServer(trimmed)
             summaryParts += "Local Diffusion Edit"
         } else {
@@ -399,14 +400,15 @@ class LocalLlmRunner(private val context: Context) {
         } else if (actions.isEmpty()) {
             // Object addition or image creation (including short subject prompts like "gambar kucing" or "kucing lucu"):
             // Never silently alter photo colors or paint fake landscapes when offline without an SD server.
-            if (hasLocalDiffusionServer) {
-                if (hasStandaloneScenePhrase) {
-                    actions += com.example.model.StudioAiAction.GenerateWithLocalServer(trimmed)
-                    summaryParts += "SD Text-to-Image"
-                } else {
-                    actions += com.example.model.StudioAiAction.InpaintWithLocalServer(trimmed)
-                    summaryParts += "SD Object Edit"
-                }
+            if (hasStandaloneScenePhrase && hasLocalDiffusionServer) {
+                actions += com.example.model.StudioAiAction.GenerateWithLocalServer(trimmed)
+                summaryParts += "SD Text-to-Image"
+            } else if (hasNeuralDiffusionServer) {
+                // Adding a real object into the photo needs neural img2img.
+                // The embedded in-app server only grades/restyles, so it must
+                // never satisfy object-add prompts (would look like a tone change).
+                actions += com.example.model.StudioAiAction.InpaintWithLocalServer(trimmed)
+                summaryParts += "SD Object Edit"
             } else {
                 actions += com.example.model.StudioAiAction.RequiresOnlineOrDiffusion(trimmed)
                 summaryParts += "Requires Online / SD Server"

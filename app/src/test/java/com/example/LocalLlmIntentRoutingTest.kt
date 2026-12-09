@@ -78,4 +78,32 @@ class LocalLlmIntentRoutingTest {
         assertTrue(plan.actions.any { it is StudioAiAction.AdjustCurves })
         assertFalse(plan.actions.any { it is StudioAiAction.RequiresOnlineOrDiffusion })
     }
+
+    @Test
+    fun `added object prompt with only embedded server does not fall back to tone changes`() = runBlocking {
+        val runner = runner()
+
+        val addCatPlan = runner.planInSessionPrompt(
+            prompt = "Tambahkan kucing yang sedang berlari menghindari hujan",
+            activeModel = null,
+            hasLocalDiffusionServer = true,
+            hasNeuralDiffusionServer = false
+        )
+        assertTrue(addCatPlan.actions.none { it is StudioAiAction.AdjustTone || it is StudioAiAction.ApplyFilter })
+        assertEquals(
+            listOf(StudioAiAction.RequiresOnlineOrDiffusion("Tambahkan kucing yang sedang berlari menghindari hujan")),
+            addCatPlan.actions
+        )
+
+        val scenePlan = runner.planInSessionPrompt(
+            prompt = "buat gambar pemandangan gunung senja",
+            activeModel = null,
+            hasLocalDiffusionServer = true,
+            hasNeuralDiffusionServer = false
+        )
+        assertEquals(
+            listOf(StudioAiAction.GenerateWithLocalServer("buat gambar pemandangan gunung senja")),
+            scenePlan.actions
+        )
+    }
 }

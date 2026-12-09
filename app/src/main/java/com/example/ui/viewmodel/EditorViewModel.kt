@@ -683,6 +683,14 @@ class EditorViewModel(
                     throw IllegalStateException("Personal Gemini API Key is empty for ${session.email}. Add your key in Settings or switch to Firebase AI.")
                 }
 
+                val diffusionServers = installedModels.value.filter {
+                    it.format == ModelFormat.A1111_SERVER || it.format == ModelFormat.COMFYUI_SERVER
+                }
+                // Embedded in-app server (procedural backend) cannot add real
+                // objects; only an external neural SD server can.
+                val hasNeuralDiffusionServer = diffusionServers.any {
+                    it.repoOrOrigin != "embedded-procedural"
+                }
                 val diffusionServer = findActiveOrFirstDiffusionServer()
 
                 val plan = if (isOnlineMode) {
@@ -696,7 +704,8 @@ class EditorViewModel(
                     localLlmRunner.planInSessionPrompt(
                         prompt = trimmed,
                         activeModel = activeAiModel.value,
-                        hasLocalDiffusionServer = diffusionServer != null
+                        hasLocalDiffusionServer = diffusionServers.isNotEmpty(),
+                        hasNeuralDiffusionServer = hasNeuralDiffusionServer
                     )
                 }
 
@@ -1116,13 +1125,13 @@ class EditorViewModel(
     }
 
     private fun findActiveOrFirstDiffusionServer(): InstalledAiModel? {
-        val active = activeAiModel.value
-        if (active != null && (active.format == ModelFormat.A1111_SERVER || active.format == ModelFormat.COMFYUI_SERVER)) {
-            return active
-        }
-        return installedModels.value.firstOrNull {
+        // Prefer a real neural server (external WebUI/ComfyUI); the embedded
+        // in-app server is the fallback for standalone generation.
+        val servers = installedModels.value.filter {
             it.format == ModelFormat.A1111_SERVER || it.format == ModelFormat.COMFYUI_SERVER
         }
+        return servers.firstOrNull { it.repoOrOrigin != "embedded-procedural" }
+            ?: servers.firstOrNull()
     }
 
     // --- Export ---

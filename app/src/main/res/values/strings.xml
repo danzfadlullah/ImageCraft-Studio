@@ -261,7 +261,7 @@
     <string name="ai_toggle_online">Online</string>
     <string name="ai_online_signin_prompt">Sign in with Google to use Online Cloud Gemini AI.</string>
     <string name="ai_all_in_one_hint">Describe what to generate or edit on your photo…</string>
-    <string name="ai_offline_object_guidance_format">Adding objects or generating \"%1$s\" requires Online (Cloud Gemini) or a local Stable Diffusion server. Your photo colors and layers were left untouched.</string>
+    <string name="ai_offline_object_guidance_format">Adding a real object such as \"%1$s\" needs Online (Cloud Gemini) or an external neural Stable Diffusion server (WebUI/ComfyUI on your PC). The in-app embedded server can only restyle photos and create procedural artwork, so it cannot add real objects — your photo was left untouched.</string>
     <string name="action_switch_online_retry">Switch to Online &amp; Run</string>
     <string name="ai_pending_prompt_after_signin">After signing in, \"%1$s\" will run automatically.</string>
 </resources>
