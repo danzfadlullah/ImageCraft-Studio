@@ -212,8 +212,8 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
     ): FloatArray {
         val tokens = tokenizer.encode(prompt)
         val positions = IntArray(ClipBpeTokenizer.MAX_LENGTH) { it }
-        interpreter.resizeTensorInput(0, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
-        interpreter.resizeTensorInput(1, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
+        interpreter.resizeInput(0, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
+        interpreter.resizeInput(1, intArrayOf(1, ClipBpeTokenizer.MAX_LENGTH))
         interpreter.allocateTensors()
         val output = runFloatModel(
             interpreter,
@@ -248,7 +248,7 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
         inputShapes: List<IntArray>
     ): FloatArray {
         inputs.forEachIndexed { index, _ ->
-            interpreter.resizeTensorInput(index, inputShapes[index])
+            interpreter.resizeInput(index, inputShapes[index])
         }
         interpreter.allocateTensors()
         val outputTensor = interpreter.getOutputTensor(0)
