@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.GpuDelegateFactory
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -205,8 +205,8 @@ class OnDeviceDiffusionEngine(private val modelsDir: File) {
                     GenerationBackend.GPU, GenerationBackend.AUTO -> runCatching {
                         val gpuOptions = Interpreter.Options()
                             .addDelegate(
-                                GpuDelegateFactory().createDelegate(
-                                    GpuDelegateFactory.Options()
+                                GpuDelegate(
+                                    GpuDelegate.Options()
                                         .setIsPrecisionLossAllowed(config.allowFp16)
                                 )
                             )
